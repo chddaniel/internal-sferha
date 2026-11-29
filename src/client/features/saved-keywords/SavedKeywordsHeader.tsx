@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ChevronDown,
   Download,
@@ -6,6 +7,7 @@ import {
   RefreshCw,
   Sheet,
 } from "lucide-react";
+import { RefreshSavedKeywordMetricsModal } from "./SavedKeywordsModals";
 
 export function SavedKeywordsHeader({
   totalCount,
@@ -22,6 +24,7 @@ export function SavedKeywordsHeader({
   onExportSheets: () => void;
   onRefreshMetrics: () => void;
 }) {
+  const [confirmingRefresh, setConfirmingRefresh] = useState(false);
   const disabled = totalCount === 0 || exporting != null;
 
   return (
@@ -57,7 +60,7 @@ export function SavedKeywordsHeader({
             <li>
               <button
                 type="button"
-                onClick={onRefreshMetrics}
+                onClick={() => setConfirmingRefresh(true)}
                 disabled={disabled || metricsRefreshing}
               >
                 <RefreshCw className="size-4" />
@@ -112,6 +115,16 @@ export function SavedKeywordsHeader({
           </ul>
         </div>
       </div>
+      {confirmingRefresh ? (
+        <RefreshSavedKeywordMetricsModal
+          isPending={metricsRefreshing}
+          onClose={() => setConfirmingRefresh(false)}
+          onConfirm={() => {
+            setConfirmingRefresh(false);
+            onRefreshMetrics();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
