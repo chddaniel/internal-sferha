@@ -25,9 +25,8 @@ export const getDashboardOverview = createServerFn({ method: "POST" })
     }),
   );
 
-// Visit-triggered: the client calls this when the overview reports a missing
-// or stale backlink snapshot. Metered against org credits at most once per
-// project per day (the service re-checks freshness server-side).
+// User-triggered: the dashboard calls this when the user asks to take or
+// refresh a missing or stale backlink snapshot. The service re-checks freshness.
 export const refreshDashboardBacklinkSnapshot = createServerFn({
   method: "POST",
 })

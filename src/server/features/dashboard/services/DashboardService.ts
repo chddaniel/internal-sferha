@@ -11,8 +11,7 @@ import {
   normalizeBacklinksTarget,
 } from "@/server/lib/dataforseo";
 
-// Daily cadence: fresh numbers each visit without per-visit spend; a dormant
-// project costs nothing because refreshes are visit-triggered.
+// Keep dashboard snapshots fresh without re-fetching within the same day.
 const SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Bounds the per-config result reads on the overview path; projects rarely
 // have more than a couple of configs.
@@ -215,7 +214,7 @@ async function getBacklinkSummary(
 }
 
 /**
- * Visit-triggered snapshot refresh. Fetches only the DataForSEO backlinks
+ * On-demand snapshot refresh. Fetches only the DataForSEO backlinks
  * summary (not the history endpoint the backlinks page also pays for) and is
  * a no-op while the latest snapshot for the current domain is under a day
  * old. Concurrent loads racing the freshness check can each pay a metered

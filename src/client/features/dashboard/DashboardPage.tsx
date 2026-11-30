@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -282,9 +282,6 @@ export function DashboardPage({ projectId }: { projectId: string }) {
   const overview = overviewQuery.data;
   const overviewUnavailable = overviewQuery.isError && overview === undefined;
 
-  // Visit-triggered backlink snapshot: fire once per page view when the
-  // overview reports a missing or stale snapshot for a project with a domain.
-  // The server re-checks freshness, so a stray double-fire costs nothing.
   const refreshMutation = useMutation({
     mutationFn: () => refreshDashboardBacklinkSnapshot({ data: { projectId } }),
     onSuccess: () =>
@@ -292,17 +289,6 @@ export function DashboardPage({ projectId }: { projectId: string }) {
         queryKey: ["dashboardOverview", projectId],
       }),
   });
-  const refreshFiredRef = useRef(false);
-  const needsSnapshot =
-    activation?.domain != null &&
-    overview !== undefined &&
-    (overview.backlinks === null || overview.backlinks.stale);
-  useEffect(() => {
-    if (!needsSnapshot || refreshFiredRef.current) return;
-    refreshFiredRef.current = true;
-    refreshMutation.mutate();
-  }, [needsSnapshot, refreshMutation]);
-
   if (activationQuery.isError) {
     return (
       <div className="px-4 py-4 md:px-6 md:py-6">

@@ -297,19 +297,34 @@ export function BacklinkPulseCard({
             <p role="alert" className="text-sm text-warning">
               Couldn&rsquo;t take the first backlink snapshot.
             </p>
+            <p className="text-xs text-base-content/55">
+              Snapshot lookups use DataForSEO and may consume usage credits.
+            </p>
             <button
               type="button"
               className="btn btn-outline btn-sm"
               onClick={onRetry}
-              disabled={refreshing}
             >
-              {refreshing ? "Retrying…" : "Retry snapshot"}
+              Retry snapshot
             </button>
           </div>
         ) : (
-          <p className="text-sm text-base-content/60">
-            We&rsquo;ll snapshot who links to your domain — nothing to set up.
-          </p>
+          <div className="space-y-3">
+            <p className="text-sm text-base-content/60">
+              Take a snapshot to see who links to your domain and track new or
+              lost links.
+            </p>
+            <p className="text-xs text-base-content/55">
+              Snapshot lookups use DataForSEO and may consume usage credits.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onRetry}
+            >
+              Take first snapshot
+            </button>
+          </div>
         )}
       </CardShell>
     );
@@ -368,19 +383,29 @@ export function BacklinkPulseCard({
           }
         />
       </div>
-      {refreshFailed ? (
-        <div
-          role="alert"
-          className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-warning"
-        >
-          <span>Refresh failed. Showing the last snapshot.</span>
+      {backlinks.stale ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-1">
+            {refreshFailed ? (
+              <p role="alert" className="text-xs text-warning">
+                Refresh failed. Showing the last snapshot.
+              </p>
+            ) : null}
+            <p className="text-xs text-base-content/55">
+              Refreshing uses DataForSEO and may consume usage credits.
+            </p>
+          </div>
           <button
             type="button"
             className="btn btn-ghost btn-xs"
             onClick={onRetry}
             disabled={refreshing}
           >
-            {refreshing ? "Retrying…" : "Retry"}
+            {refreshing
+              ? "Refreshing…"
+              : refreshFailed
+                ? "Retry refresh"
+                : "Refresh snapshot"}
           </button>
         </div>
       ) : null}

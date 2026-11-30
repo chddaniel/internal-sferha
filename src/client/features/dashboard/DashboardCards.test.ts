@@ -187,6 +187,10 @@ describe("BacklinkPulseCard freshness", () => {
     );
 
     expect(markup).toContain("over 24 hours old");
+    expect(markup).toContain(">Refresh snapshot</button>");
+    expect(markup).toContain(
+      "Refreshing uses DataForSEO and may consume usage credits.",
+    );
   });
 
   it("does not label a fresh snapshot as stale", () => {
@@ -201,6 +205,24 @@ describe("BacklinkPulseCard freshness", () => {
     );
 
     expect(markup).not.toContain("over 24 hours old");
+    expect(markup).not.toContain("Refresh snapshot");
+  });
+
+  it("offers an explicit, credit-disclosed first snapshot action", () => {
+    const markup = renderToStaticMarkup(
+      createElement(BacklinkPulseCard, {
+        projectId: "project-123",
+        backlinks: null,
+        refreshing: false,
+        refreshFailed: false,
+        onRetry: vi.fn(),
+      }),
+    );
+
+    expect(markup).toContain(">Take first snapshot</button>");
+    expect(markup).toContain(
+      "Snapshot lookups use DataForSEO and may consume usage credits.",
+    );
   });
 
   it("offers a retry when the first snapshot fails", () => {
@@ -230,7 +252,7 @@ describe("BacklinkPulseCard freshness", () => {
     );
 
     expect(markup).toContain("Refresh failed. Showing the last snapshot.");
-    expect(markup).toContain(">Retry</button>");
+    expect(markup).toContain(">Retry refresh</button>");
     expect(markup).toContain("120");
   });
 });
