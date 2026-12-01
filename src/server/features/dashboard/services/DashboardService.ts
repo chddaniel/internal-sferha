@@ -217,11 +217,9 @@ async function getBacklinkSummary(
  * On-demand snapshot refresh. Fetches only the DataForSEO backlinks
  * summary (not the history endpoint the backlinks page also pays for) and is
  * a no-op while the latest snapshot for the current domain is under a day
- * old. Concurrent loads racing the freshness check can each pay a metered
- * call — every call is metered, so the race duplicates customer spend on
- * identical data but never leaks revenue; accepted for now. On a fetch
- * failure with a stale snapshot in hand, the stale snapshot is returned
- * rather than surfacing an error card.
+ * old. Concurrent requests racing the freshness check can each pay a metered
+ * call. On fetch failure, this request rejects so the dashboard can offer a
+ * retry while the previously stored snapshot remains visible.
  */
 async function ensureBacklinkSnapshot(input: {
   projectId: string;
@@ -241,34 +239,24 @@ async function ensureBacklinkSnapshot(input: {
   const normalized = normalizeBacklinksTarget(domain, { scope: "domain" });
   const dataforseo = createDataforseoClient(input.billingCustomer);
 
-  try {
-    const summary = await dataforseo.backlinks.summary({
-      target: normalized.apiTarget,
-    });
-    await BacklinkSnapshotRepository.insert({
-      projectId,
-      domain,
-      rank: summary.rank ?? null,
-      backlinks: summary.backlinks ?? null,
-      referringDomains: summary.referring_domains ?? null,
-      brokenBacklinks: summary.broken_backlinks ?? null,
-      newBacklinks: summary.new_backlinks ?? null,
-      lostBacklinks: summary.lost_backlinks ?? null,
-      newReferringDomains:
-        summary.new_referring_domains ?? summary.new_reffering_domains ?? null,
-      lostReferringDomains:
-        summary.lost_referring_domains ??
-        summary.lost_reffering_domains ??
-        null,
-      capturedAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    if (latestMatchesDomain) {
-      console.error("dashboard: backlink snapshot refresh failed", error);
-      return getBacklinkSummary(projectId, domain);
-    }
-    throw error;
-  }
+  const summary = await dataforseo.backlinks.summary({
+    target: normalized.apiTarget,
+  });
+  await BacklinkSnapshotRepository.insert({
+    projectId,
+    domain,
+    rank: summary.rank ?? null,
+    backlinks: summary.backlinks ?? null,
+    referringDomains: summary.referring_domains ?? null,
+    brokenBacklinks: summary.broken_backlinks ?? null,
+    newBacklinks: summary.new_backlinks ?? null,
+    lostBacklinks: summary.lost_backlinks ?? null,
+    newReferringDomains:
+      summary.new_referring_domains ?? summary.new_reffering_domains ?? null,
+    lostReferringDomains:
+      summary.lost_referring_domains ?? summary.lost_reffering_domains ?? null,
+    capturedAt: new Date().toISOString(),
+  });
 
   return getBacklinkSummary(projectId, domain);
 }
