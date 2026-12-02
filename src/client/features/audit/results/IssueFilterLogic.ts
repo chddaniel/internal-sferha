@@ -5,6 +5,10 @@ import type { IssueSeverity } from "@/shared/audit-issues";
 type AuditIssueRow = AuditResultsData["issues"][number];
 export type IssueFilter = "all" | IssueSeverity;
 
+export function getUniqueAffectedUrls(issues: AuditIssueRow[]): string[] {
+  return [...new Set(issues.map((issue) => issue.pageUrl))];
+}
+
 export function resolveIssueSeverity(issue: {
   issueType: string;
   severity: string;

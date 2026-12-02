@@ -3,19 +3,24 @@ import type { AuditResultsData } from "@/client/features/audit/results/types";
 import {
   countIssuesBySeverity,
   filterIssueRows,
+  getUniqueAffectedUrls,
   resolveIssueSeverity,
 } from "./IssueFilterLogic";
 
 type AuditIssueRow = AuditResultsData["issues"][number];
 
-const issue = (issueType: string, severity = "info") =>
-  ({
-    id: `${issueType}-${severity}`,
-    issueType,
-    severity,
-    pageUrl: `https://example.com/${issueType}`,
-    detailsJson: null,
-  }) as AuditIssueRow;
+const issue = (
+  issueType: string,
+  severity: AuditIssueRow["severity"] = "info",
+): AuditIssueRow => ({
+  auditId: "audit-123",
+  id: `${issueType}-${severity}`,
+  pageId: null,
+  issueType,
+  severity,
+  pageUrl: `https://example.com/${issueType}`,
+  detailsJson: null,
+});
 
 describe("audit issue severity helpers", () => {
   it("uses the registered descriptor severity for filtering", () => {
@@ -43,5 +48,16 @@ describe("audit issue severity helpers", () => {
       warning: 0,
       info: 1,
     });
+  });
+
+  it("copies each affected URL once", () => {
+    const first = issue("missing-title");
+    const duplicateUrl = { ...issue("title-too-long"), pageUrl: first.pageUrl };
+    const other = issue("broken-link");
+
+    expect(getUniqueAffectedUrls([first, duplicateUrl, other])).toEqual([
+      first.pageUrl,
+      other.pageUrl,
+    ]);
   });
 });

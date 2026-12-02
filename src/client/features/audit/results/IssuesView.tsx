@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Copy } from "lucide-react";
+import { toast } from "sonner";
 import {
   getIssueDescriptor,
   ISSUE_SEVERITY_ORDER,
@@ -8,9 +9,11 @@ import {
 import type { AuditResultsData } from "@/client/features/audit/results/types";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { AUDIT_EVENTS } from "@/client/features/audit/auditAnalytics";
+import { copyTextToClipboard } from "@/client/lib/clipboard";
 import {
   countIssuesBySeverity,
   filterIssueRows,
+  getUniqueAffectedUrls,
   resolveIssueSeverity,
   type IssueFilter,
 } from "@/client/features/audit/results/IssueFilterLogic";
@@ -18,6 +21,7 @@ import {
 export {
   countIssuesBySeverity,
   filterIssueRows,
+  getUniqueAffectedUrls,
   resolveIssueSeverity,
   type IssueFilter,
 } from "@/client/features/audit/results/IssueFilterLogic";
@@ -260,9 +264,35 @@ function IssueRow({ group }: { group: IssueGroup }) {
 function AffectedUrlList({ issues }: { issues: AuditIssueRow[] }) {
   const rendered = issues.slice(0, MAX_RENDERED_URLS);
   const remaining = issues.length - rendered.length;
+  const urls = getUniqueAffectedUrls(issues);
+
+  const copyUrls = async () => {
+    try {
+      await copyTextToClipboard(urls.join("\n"));
+      toast.success(
+        `${urls.length} affected URL${urls.length === 1 ? "" : "s"} copied`,
+      );
+    } catch {
+      toast.error("Could not copy affected URLs");
+    }
+  };
 
   return (
     <div className="max-h-[320px] overflow-y-auto rounded border border-base-300/60 bg-base-100">
+      <div className="flex items-center justify-between gap-2 border-b border-base-300/50 px-3 py-1.5">
+        <span className="text-xs text-base-content/55">
+          Affected URLs ({urls.length})
+        </span>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs gap-1"
+          aria-label={`Copy all ${urls.length} affected URLs`}
+          onClick={() => void copyUrls()}
+        >
+          <Copy className="size-3" />
+          Copy all
+        </button>
+      </div>
       {rendered.map((issue) => (
         <div
           key={issue.id}
@@ -282,7 +312,8 @@ function AffectedUrlList({ issues }: { issues: AuditIssueRow[] }) {
       ))}
       {remaining > 0 && (
         <div className="px-3 py-2 text-xs text-base-content/50">
-          …and {remaining} more — export the issues CSV for the full list.
+          …and {remaining} more — copy all URLs above or export the CSV for full
+          issue details.
         </div>
       )}
     </div>
