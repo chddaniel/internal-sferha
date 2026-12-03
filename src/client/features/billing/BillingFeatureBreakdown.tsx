@@ -12,6 +12,7 @@ import {
   getBillingUsageEvents,
   type BillingUsageEvent,
 } from "@/serverFunctions/billing";
+import { BillingUsageLoadError } from "./BillingUsageLoadError";
 
 const BILLING_USAGE_FEATURE_IDS: string[] = [
   AUTUMN_SEO_DATA_BALANCE_FEATURE_ID,
@@ -150,6 +151,14 @@ export function BillingFeatureBreakdown() {
         <span className="text-xs text-base-content/50">Last 30 days</span>
       </div>
 
+      {eventsQuery.isError ? (
+        <BillingUsageLoadError
+          hasData={eventsQuery.data !== undefined}
+          isRetrying={eventsQuery.isFetching}
+          onRetry={() => eventsQuery.refetch()}
+        />
+      ) : null}
+
       {eventsQuery.isLoading ? (
         <div className="space-y-3">
           {[0, 1, 2, 3].map((i) => (
@@ -157,9 +166,11 @@ export function BillingFeatureBreakdown() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="text-sm text-base-content/40">
-          No usage recorded yet
-        </div>
+        eventsQuery.isError ? null : (
+          <div className="text-sm text-base-content/40">
+            No usage recorded yet
+          </div>
+        )
       ) : (
         <ul className="space-y-2.5">
           {rows.map((row) => (

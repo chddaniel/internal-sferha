@@ -1,10 +1,63 @@
-import { describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { mockUseQuery } = vi.hoisted(() => ({ mockUseQuery: vi.fn() }));
+
+vi.mock("@tanstack/react-query", () => ({ useQuery: mockUseQuery }));
 vi.mock("@/serverFunctions/billing", () => ({
   getBillingUsageEvents: vi.fn(),
 }));
 
-import { getBillingFeatureBreakdownRows } from "./BillingFeatureBreakdown";
+import {
+  BillingFeatureBreakdown,
+  getBillingFeatureBreakdownRows,
+} from "./BillingFeatureBreakdown";
+
+describe("BillingFeatureBreakdown load state", () => {
+  beforeEach(() => {
+    mockUseQuery.mockReset();
+  });
+
+  it("offers a retry instead of reporting no usage when loading fails", () => {
+    mockUseQuery.mockReturnValue({
+      data: undefined,
+      isError: true,
+      isFetching: true,
+      isLoading: false,
+      refetch: vi.fn(),
+    });
+
+    const markup = renderToStaticMarkup(createElement(BillingFeatureBreakdown));
+
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain("Couldn&#x27;t load usage right now.");
+    expect(markup).toContain("Retrying…</button>");
+    expect(markup).toContain('disabled=""');
+    expect(markup).not.toContain("No usage recorded yet");
+  });
+
+  it("keeps cached usage visible after a refresh fails", () => {
+    mockUseQuery.mockReturnValue({
+      data: [
+        {
+          value: 250,
+          properties: { creditFeature: "rank_tracking" },
+        },
+      ],
+      isError: true,
+      isFetching: false,
+      isLoading: false,
+      refetch: vi.fn(),
+    });
+
+    const markup = renderToStaticMarkup(createElement(BillingFeatureBreakdown));
+
+    expect(markup).toContain("Couldn&#x27;t refresh usage.");
+    expect(markup).toContain("Rank Tracking");
+    expect(markup).toContain("$0.25");
+  });
+});
 
 describe("getBillingFeatureBreakdownRows", () => {
   it("uses explicit creditFeature when present", () => {
