@@ -1,14 +1,12 @@
 import { useAgent } from "agents/react";
 import { useAgentChat } from "@cloudflare/ai-chat/react";
-import { useCustomer } from "autumn-js/react";
 import { useEffect, useRef, useState } from "react";
+import { HostedCheckoutDialog } from "@/client/features/billing/HostedCheckoutDialog";
 import {
   ChatMessage,
   messageHasVisibleContent,
   type ResolveToolLabel,
 } from "@/client/components/chat/ChatMessage";
-import { captureClientEvent } from "@/client/lib/posthog";
-import { AUTUMN_PAID_PLAN_ID } from "@/shared/billing";
 import { FREE_ONBOARDING_QUESTION_LIMIT } from "@/shared/onboardingChat";
 import {
   ChatComposer,
@@ -89,9 +87,8 @@ export function OnboardingChatConversation({
   // This chat is only ever the pre-upgrade free preview: once a user upgrades
   // they are routed into the GSC onboarding step and never return here, so
   // there's no "paid" state to model — the question cap always applies.
-  const customerQuery = useCustomer();
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isStartingCheckout, setIsStartingCheckout] = useState(false);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [usedSuggestions, setUsedSuggestions] = useState<string[]>([]);
   // Set once the user asks for their strategy (welcome CTA or the strategy
   // chip) so we don't keep offering the "What do you recommend" chip.
@@ -105,28 +102,8 @@ export function OnboardingChatConversation({
 
   const isBusy = status === "submitted" || status === "streaming";
   const sendText = (text: string) => void sendMessage({ text });
-  async function startCheckout() {
-    setCheckoutError(null);
-    setIsStartingCheckout(true);
-    try {
-      captureClientEvent("billing:checkout_start");
-      // After payment, re-enter onboarding at the GSC step (not back into this
-      // chat) so the user finishes connecting Search Console + MCP.
-      const successUrl = new URL("/onboarding", window.location.origin);
-      successUrl.searchParams.set("step", "3");
-      successUrl.searchParams.set("checkout", "success");
-      await customerQuery.attach({
-        planId: AUTUMN_PAID_PLAN_ID,
-        redirectMode: "always",
-        successUrl: successUrl.toString(),
-      });
-    } catch (checkoutErr) {
-      console.error("Failed to start checkout", checkoutErr);
-      setCheckoutError(
-        "We couldn't start checkout. Please refresh and try again.",
-      );
-      setIsStartingCheckout(false);
-    }
+  function startCheckout() {
+    setIsCheckoutOpen(true);
   }
 
   // Pin to the bottom while the user is following along; the strategy doc plus
@@ -168,7 +145,7 @@ export function OnboardingChatConversation({
         domain={domain}
         questionsUsed={questionsUsed}
         isStartingCheckout={isStartingCheckout}
-        onUpgrade={() => void startCheckout()}
+        onUpgrade={startCheckout}
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -176,9 +153,8 @@ export function OnboardingChatConversation({
           <div className="mx-auto max-w-2xl space-y-6">
             <WelcomeMessage
               domain={domain}
-              checkoutError={checkoutError}
               isStartingCheckout={isStartingCheckout}
-              onUpgrade={() => void startCheckout()}
+              onUpgrade={startCheckout}
             />
 
             {messages.map((message, index) => (
@@ -236,7 +212,7 @@ export function OnboardingChatConversation({
         {isLocked ? (
           <ChatGate
             isStartingCheckout={isStartingCheckout}
-            onUpgrade={() => void startCheckout()}
+            onUpgrade={startCheckout}
           />
         ) : (
           <div className="flex-shrink-0 border-t border-base-300 px-5 py-3">
@@ -248,7 +224,7 @@ export function OnboardingChatConversation({
                     type="button"
                     className="link link-primary"
                     disabled={isStartingCheckout}
-                    onClick={() => void startCheckout()}
+                    onClick={startCheckout}
                   >
                     Upgrade for full access
                   </button>
@@ -259,6 +235,19 @@ export function OnboardingChatConversation({
           </div>
         )}
       </div>
+      <HostedCheckoutDialog
+        open={isCheckoutOpen}
+        plan="base"
+        successUrl={() => {
+          const url = new URL("/onboarding", window.location.origin);
+          url.searchParams.set("step", "3");
+          url.searchParams.set("checkout", "success");
+          return url.toString();
+        }}
+        isPending={isStartingCheckout}
+        onPendingChange={setIsStartingCheckout}
+        onClose={() => setIsCheckoutOpen(false)}
+      />
     </div>
   );
 }

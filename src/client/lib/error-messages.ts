@@ -9,6 +9,10 @@ const STANDARD_MESSAGES: Record<ErrorCode, string> = {
     "An active hosted subscription is required before you can use OpenSEO.",
   INSUFFICIENT_CREDITS:
     "You've run out of credits. Add more credits or upgrade your plan to continue.",
+  COUNTRY_RESTRICTED:
+    "Checkout isn't available for customers with a UAE IP or billing address.",
+  CHECKOUT_LOCATION_UNAVAILABLE:
+    "We couldn't verify your location for checkout. Please try again.",
   FORBIDDEN: "You do not have access to this resource.",
   NOT_FOUND: "The requested resource was not found.",
   AUDIT_CAPACITY_REACHED:

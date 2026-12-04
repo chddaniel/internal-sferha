@@ -8,13 +8,11 @@ import { getStoredRedditAttribution } from "@/client/lib/reddit-attribution";
 import { signOutAndRedirect, useSession } from "@/lib/auth-client";
 import { isHostedClientAuthMode } from "@/lib/auth-mode";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
+import { HostedCheckoutDialog } from "@/client/features/billing/HostedCheckoutDialog";
 import { getSubscribeRouteState } from "@/client/features/billing/route-state";
 import { getCustomerPlanStatus } from "@/client/features/billing/plan-detection";
 import { normalizeAuthRedirect } from "@/lib/auth-redirect";
-import {
-  AUTUMN_MANAGED_ACCESS_FEATURE_ID,
-  AUTUMN_PAID_PLAN_ID,
-} from "@/shared/billing";
+import { AUTUMN_MANAGED_ACCESS_FEATURE_ID } from "@/shared/billing";
 import { captureRedditConversionEvent } from "@/serverFunctions/redditConversions";
 
 const SUPPORT_EMAIL = "ben@openseo.so";
@@ -45,7 +43,7 @@ function SubscribePage() {
   const { upgrade: isUpgradeFlow, redirect } = Route.useSearch();
   const { data: session } = useSession();
   const [isAttaching, setIsAttaching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const checkoutCompleted =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("checkout") === "success";
@@ -185,28 +183,8 @@ function SubscribePage() {
     );
   }
 
-  async function handleSubscribe() {
-    setError(null);
-    setIsAttaching(true);
-
-    try {
-      captureClientEvent("billing:checkout_start");
-      const successUrl = new URL(window.location.href);
-      successUrl.searchParams.set("checkout", "success");
-      await customerQuery.attach({
-        planId: AUTUMN_PAID_PLAN_ID,
-        redirectMode: "always",
-        successUrl: successUrl.toString(),
-      });
-    } catch (err) {
-      setError(
-        getStandardErrorMessage(
-          err,
-          "We couldn't start the checkout. Please try again.",
-        ),
-      );
-      setIsAttaching(false);
-    }
+  function handleSubscribe() {
+    setIsCheckoutOpen(true);
   }
 
   const firstName = session?.user?.name?.split(" ")[0] || "";
@@ -268,12 +246,10 @@ function SubscribePage() {
           </li>
         </ul>
 
-        {error ? <p className="text-sm text-error">{error}</p> : null}
-
         <button
           className="btn btn-soft w-full"
           disabled={isAttaching}
-          onClick={() => void handleSubscribe()}
+          onClick={handleSubscribe}
         >
           {isAttaching ? "Redirecting..." : "Subscribe"}
         </button>
@@ -306,6 +282,19 @@ function SubscribePage() {
           </button>
         ) : null}
       </div>
+
+      <HostedCheckoutDialog
+        open={isCheckoutOpen}
+        plan="base"
+        successUrl={() => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("checkout", "success");
+          return url.toString();
+        }}
+        isPending={isAttaching}
+        onPendingChange={setIsAttaching}
+        onClose={() => setIsCheckoutOpen(false)}
+      />
     </div>
   );
 }

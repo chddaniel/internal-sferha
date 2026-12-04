@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import {
+  AUTUMN_PAID_PLAN_ID,
   AUTUMN_SEO_DATA_BALANCE_FEATURE_ID,
+  AUTUMN_SEO_DATA_CREDITS_PER_USD,
+  AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
 } from "@/shared/billing";
 import { AppError } from "@/server/lib/errors";
@@ -9,6 +13,11 @@ import {
   getRequiredEnvValue,
   isHostedServerAuthMode,
 } from "@/server/lib/runtime-env";
+import {
+  getCountryFromHeaders,
+  isUaeCheckoutRestricted,
+} from "@/server/lib/geolocation";
+import { autumn } from "@/server/billing/autumn";
 import { requireAuthenticatedContext } from "@/serverFunctions/middleware";
 
 const AUTUMN_EVENTS_LIST_URL = "https://api.useautumn.com/v1/events.list";
@@ -27,6 +36,89 @@ const billingUsageRangeSchema = z.object({
   start: z.number(),
   end: z.number(),
 });
+
+const hostedCheckoutSchema = z
+  .object({
+    plan: z.enum(["base", "topup"]),
+    amountUsd: z.number().int().min(10).max(99).optional(),
+    billingCountry: z
+      .string()
+      .regex(/^[A-Za-z]{2}$/)
+      .transform((country) => country.toUpperCase()),
+    successUrl: z.string().url(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.plan === "topup" && data.amountUsd === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["amountUsd"],
+        message: "Top-ups require an amount",
+      });
+    }
+    if (data.plan === "base" && data.amountUsd !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["amountUsd"],
+        message: "Plan upgrades don't accept a top-up amount",
+      });
+    }
+  });
+
+export const startHostedCheckout = createServerFn({ method: "POST" })
+  .middleware(requireAuthenticatedContext)
+  .validator(hostedCheckoutSchema)
+  .handler(async ({ data, context }) => {
+    if (!(await isHostedServerAuthMode())) {
+      throw new AppError("FORBIDDEN");
+    }
+
+    const request = getRequest();
+    const requestOrigin = new URL(request.url).origin;
+    const successUrl = new URL(data.successUrl);
+    if (successUrl.origin !== requestOrigin) {
+      throw new AppError("VALIDATION_ERROR");
+    }
+
+    const ipCountry = getCountryFromHeaders(request);
+    if (!ipCountry) {
+      throw new AppError("CHECKOUT_LOCATION_UNAVAILABLE");
+    }
+    if (
+      isUaeCheckoutRestricted({
+        ipCountry,
+        billingCountry: data.billingCountry,
+      })
+    ) {
+      throw new AppError("COUNTRY_RESTRICTED");
+    }
+
+    const featureQuantities =
+      data.plan === "topup" && data.amountUsd !== undefined
+        ? [
+            {
+              featureId: AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
+              quantity: data.amountUsd * AUTUMN_SEO_DATA_CREDITS_PER_USD,
+            },
+          ]
+        : undefined;
+    const response = await autumn.billing.attach({
+      customerId: context.organizationId,
+      planId:
+        data.plan === "base"
+          ? AUTUMN_PAID_PLAN_ID
+          : AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
+      redirectMode: "always",
+      successUrl: successUrl.toString(),
+      checkoutSessionParams: { billing_address_collection: "required" },
+      metadata: {
+        checkout_ip_country: ipCountry,
+        checkout_billing_country: data.billingCountry,
+      },
+      ...(featureQuantities ? { featureQuantities } : {}),
+    });
+
+    return { paymentUrl: response.paymentUrl };
+  });
 
 const billingUsagePropertySchema = z.json();
 

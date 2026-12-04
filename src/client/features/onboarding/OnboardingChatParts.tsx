@@ -49,12 +49,10 @@ export function SuggestedQuestions({
 
 export function WelcomeMessage({
   domain,
-  checkoutError,
   isStartingCheckout,
   onUpgrade,
 }: {
   domain: string;
-  checkoutError: string | null;
   isStartingCheckout: boolean;
   onUpgrade: () => void;
 }) {
@@ -108,9 +106,6 @@ export function WelcomeMessage({
           >
             {isStartingCheckout ? "Redirecting..." : "Upgrade"}
           </button>
-          {checkoutError ? (
-            <p className="mt-2 text-error">{checkoutError}</p>
-          ) : null}
         </div>
       </div>
     </div>

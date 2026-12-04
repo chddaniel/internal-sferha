@@ -7,15 +7,13 @@ import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { getStoredRedditAttribution } from "@/client/lib/reddit-attribution";
 import { BillingUsageChart } from "@/client/features/billing/BillingUsageChart";
 import { BillingFeatureBreakdown } from "@/client/features/billing/BillingFeatureBreakdown";
+import { HostedCheckoutDialog } from "@/client/features/billing/HostedCheckoutDialog";
 import { parseTopUpAmount } from "@/client/features/billing/HostedBillingContentUtils";
 import { getBillingRouteState } from "@/client/features/billing/route-state";
 import { getCustomerPlanStatus } from "@/client/features/billing/plan-detection";
 import {
-  AUTUMN_PAID_PLAN_ID,
   AUTUMN_SEO_DATA_BALANCE_FEATURE_ID,
   LOW_CREDITS_THRESHOLD_USD,
-  AUTUMN_SEO_DATA_CREDITS_PER_USD,
-  AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
   AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
   autumnSeoDataCreditsToUsd,
 } from "@/shared/billing";
@@ -34,6 +32,10 @@ function BillingPage() {
   const { data: session, isPending: isSessionPending } = useSession();
   const [topUpAmount, setTopUpAmount] = useState("20");
   const [isPending, setIsPending] = useState(false);
+  const [isCheckoutPending, setIsCheckoutPending] = useState(false);
+  const [checkoutPlan, setCheckoutPlan] = useState<"base" | "topup" | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const customerQuery = useCustomer({
@@ -205,17 +207,7 @@ function BillingPage() {
               <button
                 className="btn btn-soft btn-sm w-full"
                 disabled={isPending}
-                onClick={() =>
-                  void runAction(
-                    () =>
-                      customerQuery.attach({
-                        planId: AUTUMN_PAID_PLAN_ID,
-                        redirectMode: "always",
-                        successUrl: `${window.location.origin}${window.location.pathname}?checkout=success`,
-                      }),
-                    "We couldn't start the checkout. Please try again.",
-                  )
-                }
+                onClick={() => setCheckoutPlan("base")}
               >
                 Upgrade Plan
               </button>
@@ -274,25 +266,7 @@ function BillingPage() {
             <button
               className="btn btn-soft btn-sm w-full"
               disabled={isPending || !isValidTopUp}
-              onClick={() =>
-                void runAction(
-                  () =>
-                    customerQuery.attach({
-                      planId: AUTUMN_SEO_DATA_TOP_UP_PLAN_ID,
-                      redirectMode: "always",
-                      successUrl: window.location.href,
-                      featureQuantities: [
-                        {
-                          featureId: AUTUMN_SEO_DATA_TOPUP_BALANCE_FEATURE_ID,
-                          quantity: Math.round(
-                            parsedTopUpAmount * AUTUMN_SEO_DATA_CREDITS_PER_USD,
-                          ),
-                        },
-                      ],
-                    }),
-                  "We couldn't start the checkout. Please try again.",
-                )
-              }
+              onClick={() => setCheckoutPlan("topup")}
             >
               Buy credits
             </button>
@@ -311,6 +285,20 @@ function BillingPage() {
       <p className="text-xs text-base-content/40">
         Billing is powered by Stripe.
       </p>
+
+      <HostedCheckoutDialog
+        open={checkoutPlan !== null}
+        plan={checkoutPlan ?? "base"}
+        amountUsd={checkoutPlan === "topup" ? parsedTopUpAmount : undefined}
+        successUrl={() =>
+          checkoutPlan === "base"
+            ? `${window.location.origin}${window.location.pathname}?checkout=success`
+            : window.location.href
+        }
+        isPending={isCheckoutPending}
+        onPendingChange={setIsCheckoutPending}
+        onClose={() => setCheckoutPlan(null)}
+      />
     </div>
   );
 }

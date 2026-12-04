@@ -39,6 +39,10 @@ function loadAutumn(): Promise<Autumn> {
  *  plain `autumn.check(...)` form. Covers only the methods we use — add a
  *  line here when adopting a new one. */
 export const autumn = {
+  billing: {
+    attach: (...args: Parameters<Autumn["billing"]["attach"]>) =>
+      loadAutumn().then((client) => client.billing.attach(...args)),
+  },
   check: (...args: Parameters<Autumn["check"]>) =>
     loadAutumn().then((client) => client.check(...args)),
   track: (...args: Parameters<Autumn["track"]>) =>
