@@ -25,10 +25,53 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
   const projects = projectsQuery.data ?? [];
   const project = projects.find((entry) => entry.id === projectId) ?? null;
 
+  if (projectsQuery.isPending && !projectsQuery.data) {
+    return (
+      <div
+        className="flex h-full items-center justify-center"
+        role="status"
+        aria-label="Loading project settings"
+      >
+        <span
+          className="loading loading-spinner loading-md"
+          aria-hidden="true"
+        />
+      </div>
+    );
+  }
+
+  if (projectsQuery.isError && !projectsQuery.data) {
+    return (
+      <div className="mx-auto w-full max-w-2xl space-y-3 p-4 py-8 sm:p-6 md:py-12">
+        <h1 className="text-xl font-semibold">Project settings unavailable</h1>
+        <p role="alert" className="text-sm text-base-content/70">
+          {getStandardErrorMessage(
+            projectsQuery.error,
+            "We couldn't load this project. Please try again.",
+          )}
+        </p>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={() => void projectsQuery.refetch()}
+          disabled={projectsQuery.isFetching}
+        >
+          {projectsQuery.isFetching ? "Retrying…" : "Try again"}
+        </button>
+      </div>
+    );
+  }
+
   if (!project) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <span className="loading loading-spinner loading-md" />
+      <div className="mx-auto w-full max-w-2xl space-y-3 p-4 py-8 sm:p-6 md:py-12">
+        <h1 className="text-xl font-semibold">Project not found</h1>
+        <p className="text-sm text-base-content/70">
+          This project may have been archived or you may no longer have access.
+        </p>
+        <Link to="/projects" className="btn btn-outline btn-sm">
+          Back to projects
+        </Link>
       </div>
     );
   }
