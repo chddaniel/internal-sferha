@@ -11,6 +11,7 @@ import {
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { getLastProjectId } from "@/client/lib/active-project";
 import { CreateProjectModal } from "@/client/features/projects/CreateProjectModal";
+import { getProjectsPageState } from "@/client/features/projects/projectsPageState";
 
 export const Route = createFileRoute("/_app/projects")({
   component: ProjectsPage,
@@ -30,6 +31,11 @@ function ProjectsPage() {
     queryFn: () => getProjects(),
   });
   const projects = projectsQuery.data ?? [];
+  const projectsState = getProjectsPageState({
+    hasData: projectsQuery.data !== undefined,
+    isError: projectsQuery.isError,
+    projectCount: projects.length,
+  });
 
   return (
     <div className="h-full overflow-auto bg-base-100 px-4 py-8 pb-24 md:px-6 md:py-12 md:pb-8">
@@ -52,9 +58,35 @@ function ProjectsPage() {
           </button>
         </div>
 
-        {projectsQuery.isLoading ? (
-          <div className="flex justify-center py-10">
-            <span className="loading loading-spinner loading-md" />
+        {projectsState === "loading" ? (
+          <div
+            className="flex justify-center py-10"
+            role="status"
+            aria-label="Loading projects"
+          >
+            <span
+              className="loading loading-spinner loading-md"
+              aria-hidden="true"
+            />
+          </div>
+        ) : projectsState === "error" ? (
+          <ProjectsLoadError
+            message={getStandardErrorMessage(
+              projectsQuery.error,
+              "We couldn't load your projects. Please try again.",
+            )}
+            isFetching={projectsQuery.isFetching}
+            onRetry={() => void projectsQuery.refetch()}
+          />
+        ) : projectsState === "empty" ? (
+          <div
+            className="rounded-lg border border-dashed border-base-300 p-6 text-center"
+            role="status"
+          >
+            <h2 className="font-medium">No active projects yet</h2>
+            <p className="mt-1 text-sm text-base-content/60">
+              Create a project to start tracking a site’s SEO work.
+            </p>
           </div>
         ) : (
           <ul className="divide-y divide-base-300 overflow-hidden rounded-lg border border-base-300">
@@ -117,6 +149,22 @@ function ArchivedProjects() {
       toast.error(getStandardErrorMessage(error, "Failed to restore project")),
   });
 
+  if (archivedQuery.isError && !archivedQuery.data) {
+    return (
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium text-base-content/50">Archived</h2>
+        <ProjectsLoadError
+          message={getStandardErrorMessage(
+            archivedQuery.error,
+            "We couldn't load archived projects. Please try again.",
+          )}
+          isFetching={archivedQuery.isFetching}
+          onRetry={() => void archivedQuery.refetch()}
+        />
+      </section>
+    );
+  }
+
   if (archived.length === 0) return null;
 
   return (
@@ -148,5 +196,31 @@ function ArchivedProjects() {
         ))}
       </ul>
     </section>
+  );
+}
+
+function ProjectsLoadError({
+  message,
+  isFetching,
+  onRetry,
+}: {
+  message: string;
+  isFetching: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-error/30 bg-error/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p role="alert" className="text-sm text-error">
+        {message}
+      </p>
+      <button
+        type="button"
+        className="btn btn-outline btn-error btn-sm shrink-0"
+        onClick={onRetry}
+        disabled={isFetching}
+      >
+        {isFetching ? "Retrying…" : "Try again"}
+      </button>
+    </div>
   );
 }
