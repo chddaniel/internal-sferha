@@ -20,7 +20,10 @@ type Props = {
   filterPanel?: ReactNode;
   isLoading: boolean;
   showTableLoading: boolean;
-  children: ReactNode;
+  errorMessage: string | null;
+  isRetrying: boolean;
+  onRetry: () => void;
+  children?: ReactNode;
   pagination: ReactNode;
 };
 
@@ -35,6 +38,9 @@ export function DomainTableTabSurface({
   filterPanel,
   isLoading,
   showTableLoading,
+  errorMessage,
+  isRetrying,
+  onRetry,
   children,
   pagination,
 }: Props) {
@@ -55,28 +61,50 @@ export function DomainTableTabSurface({
             </span>
           ) : null}
         </button>
-        <span className="text-sm text-base-content/60">
-          {(totalCount ?? fallbackCount).toLocaleString()} {countLabel}
-        </span>
+        {errorMessage ? (
+          <span className="text-sm text-error">{countLabel} unavailable</span>
+        ) : (
+          <span className="text-sm text-base-content/60">
+            {(totalCount ?? fallbackCount).toLocaleString()} {countLabel}
+          </span>
+        )}
         <div className="flex-1" />
-        <TableExportMenu actions={exportActions} />
+        {errorMessage ? null : <TableExportMenu actions={exportActions} />}
       </div>
 
       {filterPanel}
 
-      <div className="p-4">
-        <div
-          className={
-            isLoading && !showTableLoading
-              ? "opacity-60 transition-opacity"
-              : "transition-opacity"
-          }
-        >
-          {showTableLoading ? <TableLoadingRows /> : children}
+      {errorMessage ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-error/30 bg-error/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p role="alert" className="text-sm text-error">
+            {errorMessage}
+          </p>
+          <button
+            type="button"
+            className="btn btn-outline btn-error btn-sm shrink-0"
+            onClick={onRetry}
+            disabled={isRetrying}
+          >
+            {isRetrying ? "Retrying…" : "Retry"}
+          </button>
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="p-4">
+            <div
+              className={
+                isLoading && !showTableLoading
+                  ? "opacity-60 transition-opacity"
+                  : "transition-opacity"
+              }
+            >
+              {showTableLoading ? <TableLoadingRows /> : children}
+            </div>
+          </div>
 
-      {pagination}
+          {pagination}
+        </>
+      )}
     </>
   );
 }

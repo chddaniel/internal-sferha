@@ -35,6 +35,7 @@ import { buildCsv, downloadCsv } from "@/client/lib/csv";
 import { copyTextToClipboard } from "@/client/lib/clipboard";
 import { exportTableToSheets } from "@/client/lib/exportToSheets";
 import { captureClientEvent } from "@/client/lib/posthog";
+import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import {
   MAX_DATAFORSEO_FILTER_CONDITIONS,
   type DomainSearchParams,
@@ -310,6 +311,16 @@ export function KeywordsTab({
         fallbackCount={rows.length}
         isLoading={isLoading}
         showTableLoading={showTableLoading}
+        errorMessage={
+          query.isError && !query.data
+            ? getStandardErrorMessage(
+                query.error,
+                "Couldn't load keyword data. Please try again.",
+              )
+            : null
+        }
+        isRetrying={query.isFetching}
+        onRetry={() => void query.refetch()}
         exportActions={[
           {
             label: "Export to Sheets",
