@@ -11,15 +11,18 @@ import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { useSession } from "@/lib/auth-client";
 import { getCustomerPlanStatus } from "@/client/features/billing/plan-detection";
 import { captureClientEvent } from "@/client/lib/posthog";
+import { buildCsv, downloadCsv } from "@/client/lib/csv";
+import { exportTableToSheets } from "@/client/lib/exportToSheets";
 import { copyTextToClipboard } from "@/client/lib/clipboard";
 import { FreePlanAlert } from "./FreePlanAlert";
 import { RankTrackingDetailHeader } from "./RankTrackingDetailHeader";
 import { RankTrackingOverview } from "./RankTrackingOverview";
 import { RankTrackingTable } from "./RankTrackingTable";
+import { RankTrackingHistoryMatrix } from "./RankTrackingHistoryMatrix";
 import {
-  countMatrixRuns,
-  RankTrackingHistoryMatrix,
-} from "./RankTrackingHistoryMatrix";
+  buildRankTrackingHistoryExport,
+  buildRankTrackingMatrix,
+} from "./rankTrackingHistory";
 import { RankTrackingTableToolbar } from "./RankTrackingTableToolbar";
 import {
   exportRankTrackingCsv,
@@ -58,6 +61,32 @@ function deviceVisibility(
   };
 }
 
+function exportRankHistory(
+  format: "csv" | "sheets",
+  matrix: ReturnType<typeof buildRankTrackingMatrix>,
+  keywords: Parameters<typeof buildRankTrackingHistoryExport>[1],
+  scope: Parameters<typeof buildRankTrackingHistoryExport>[2],
+) {
+  const { headers, rows } = buildRankTrackingHistoryExport(
+    matrix,
+    keywords,
+    scope,
+  );
+  if (format === "sheets") {
+    void exportTableToSheets({
+      headers,
+      rows,
+      feature: "rank_tracking_history",
+    });
+    return;
+  }
+  downloadCsv(
+    `rank-history-${scope.domain}-${scope.device}.csv`,
+    buildCsv(headers, rows),
+  );
+  captureClientEvent("rank_tracking:export_csv", { view: "history" });
+}
+
 export function RankTrackingDomainDetail({
   config,
   projectId,
@@ -88,9 +117,11 @@ export function RankTrackingDomainDetail({
         ? "30d"
         : "7d",
   );
-  const [activeDevice, setActiveDevice] = useState<"desktop" | "mobile">(
-    config.devices === "mobile" ? "mobile" : "desktop",
+  const [selectedDevice, setActiveDevice] = useState<"desktop" | "mobile">(
+    "desktop",
   );
+  const activeDevice =
+    config.devices === "both" ? selectedDevice : config.devices;
   const [viewMode, setViewMode] = useState<"table" | "history">("table");
 
   const {
@@ -112,14 +143,18 @@ export function RankTrackingDomainDetail({
 
   // Also feeds the History toggle: the matrix view only earns its tab once
   // there are two checks to compare.
-  const { data: matrixCells, isLoading: matrixLoading } = useQuery({
+  const { data: matrixCells } = useQuery({
     queryKey: ["rankPositionMatrix", projectId, config.id, activeDevice],
     queryFn: () =>
       getRankPositionMatrix({
         data: { projectId, configId: config.id, device: activeDevice },
       }),
   });
-  const historyAvailable = countMatrixRuns(matrixCells ?? []) >= 2;
+  const matrix = useMemo(
+    () => buildRankTrackingMatrix(matrixCells ?? []),
+    [matrixCells],
+  );
+  const historyAvailable = matrix.runs.length >= 2;
 
   const { data: costEstimate } = useQuery({
     queryKey: ["rankTrackingCostEstimate", projectId, config.id],
@@ -202,6 +237,11 @@ export function RankTrackingDomainDetail({
   const defaultSortId = showDesktop ? "desktopPosition" : "mobilePosition";
   // Fall back to the table if history disappears (e.g. device switch).
   const effectiveViewMode = historyAvailable ? viewMode : "table";
+  const historyScope = {
+    domain: config.domain,
+    location: config.locationName ?? String(config.locationCode),
+    device: activeDevice,
+  };
 
   return (
     <div className="space-y-3">
@@ -282,21 +322,25 @@ export function RankTrackingDomainDetail({
           onViewModeChange={setViewMode}
           historyAvailable={historyAvailable}
           onExport={() =>
-            exportRankTrackingCsv(
-              filtered,
-              showDesktop,
-              showMobile,
-              config.domain,
-              config.locationName,
-            )
+            effectiveViewMode === "history"
+              ? exportRankHistory("csv", matrix, filtered, historyScope)
+              : exportRankTrackingCsv(
+                  filtered,
+                  showDesktop,
+                  showMobile,
+                  config.domain,
+                  config.locationName,
+                )
           }
           onExportToSheets={() =>
-            exportRankTrackingToSheets(
-              filtered,
-              showDesktop,
-              showMobile,
-              config.locationName,
-            )
+            effectiveViewMode === "history"
+              ? exportRankHistory("sheets", matrix, filtered, historyScope)
+              : exportRankTrackingToSheets(
+                  filtered,
+                  showDesktop,
+                  showMobile,
+                  config.locationName,
+                )
           }
           onCopyKeywords={() => {
             void copyTextToClipboard(filtered.map((r) => r.keyword).join("\n"))
@@ -329,14 +373,7 @@ export function RankTrackingDomainDetail({
         {/* Table */}
         <div className="p-4">
           {effectiveViewMode === "history" ? (
-            <RankTrackingHistoryMatrix
-              cells={matrixCells ?? []}
-              isLoading={matrixLoading}
-              keywords={filtered.map((r) => ({
-                trackingKeywordId: r.trackingKeywordId,
-                keyword: r.keyword,
-              }))}
-            />
+            <RankTrackingHistoryMatrix matrix={matrix} keywords={filtered} />
           ) : (
             <RankTrackingTable
               key={defaultSortId}

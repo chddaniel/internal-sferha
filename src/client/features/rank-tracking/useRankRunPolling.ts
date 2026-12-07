@@ -26,6 +26,11 @@ export function useRankRunPolling(projectId: string, configId: string) {
         void queryClient.invalidateQueries({
           queryKey: ["rankTrackingResults", projectId, configId],
         });
+        if (run?.status === "completed") {
+          void queryClient.invalidateQueries({
+            queryKey: ["rankPositionMatrix", projectId, configId],
+          });
+        }
       }
 
       // Keep polling active runs, including stale ones (they'll be cleaned up
