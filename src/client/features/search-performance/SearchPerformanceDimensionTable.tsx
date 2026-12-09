@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -18,10 +19,17 @@ import { captureClientEvent } from "@/client/lib/posthog";
 import { saveKeywords } from "@/serverFunctions/keywords";
 import type { SearchPerformanceTableRow } from "./SearchPerformanceColumns";
 
+export function selectedSearchQueries(selection: RowSelectionState): string[] {
+  return Object.entries(selection)
+    .filter(([, selected]) => selected)
+    .map(([query]) => query);
+}
+
 export function DimensionTable({
   rows,
   keyLabel,
   projectId,
+  selectionScope,
   allowKeywordSave = false,
   emptyMessage = "No data for this period yet. Search Console data trails by a few days.",
   clearFiltersLabel = "Clear device and country",
@@ -30,6 +38,7 @@ export function DimensionTable({
   rows: SearchPerformanceTableRow[];
   keyLabel: string;
   projectId: string;
+  selectionScope: string;
   allowKeywordSave?: boolean;
   emptyMessage?: string;
   clearFiltersLabel?: string;
@@ -38,11 +47,7 @@ export function DimensionTable({
   const queryClient = useQueryClient();
   const selectionAnchorRef = useSelectionAnchor();
   const [rowSelection, setRowSelection] = useState({});
-  useEffect(() => {
-    setRowSelection((current) =>
-      Object.keys(current).length === 0 ? current : {},
-    );
-  }, [rows, allowKeywordSave]);
+  useEffect(() => setRowSelection({}), [selectionScope]);
 
   const columns = useMemo(() => {
     const dimensionColumns = buildDimensionColumns(keyLabel);
@@ -56,6 +61,7 @@ export function DimensionTable({
   const table = useAppTable({
     data: rows,
     columns,
+    getRowId: (row) => row.key,
     withSorting: true,
     enableRowSelection: allowKeywordSave,
     state: allowKeywordSave ? { rowSelection } : undefined,
@@ -63,11 +69,7 @@ export function DimensionTable({
     initialState: { sorting: [{ id: "clicks", desc: true }] },
   });
   const selectedKeywords = allowKeywordSave
-    ? Array.from(
-        new Set(
-          table.getSelectedRowModel().rows.map((row) => row.original.key),
-        ),
-      )
+    ? selectedSearchQueries(rowSelection)
     : [];
 
   const saveMutation = useMutation({

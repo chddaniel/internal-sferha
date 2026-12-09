@@ -14,7 +14,10 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("@/serverFunctions/keywords", () => ({ saveKeywords: vi.fn() }));
 vi.mock("@/client/lib/posthog", () => ({ captureClientEvent: vi.fn() }));
 
-import { DimensionTable } from "./SearchPerformanceDimensionTable";
+import {
+  DimensionTable,
+  selectedSearchQueries,
+} from "./SearchPerformanceDimensionTable";
 import type { SearchPerformanceTableRow } from "./SearchPerformanceColumns";
 
 const rows: SearchPerformanceTableRow[] = [
@@ -33,6 +36,7 @@ describe("DimensionTable keyword selection", () => {
         rows,
         keyLabel: "Query",
         projectId: "project-123",
+        selectionScope: "queries:project-123",
         allowKeywordSave: true,
       }),
     );
@@ -47,9 +51,20 @@ describe("DimensionTable keyword selection", () => {
         rows,
         keyLabel: "Page",
         projectId: "project-123",
+        selectionScope: "pages:project-123",
       }),
     );
 
     expect(markup).not.toContain('aria-label="Select all rows"');
+  });
+
+  it("keeps selected query names independent of the current page rows", () => {
+    expect(
+      selectedSearchQueries({
+        "organic seo": true,
+        "technical audit": true,
+        "unselected query": false,
+      }),
+    ).toEqual(["organic seo", "technical audit"]);
   });
 });

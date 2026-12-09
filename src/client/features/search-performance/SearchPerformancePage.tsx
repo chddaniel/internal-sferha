@@ -124,6 +124,7 @@ export function SearchPerformancePage({
   const [pageSize, setPageSize] = useState<number>(
     search.pageSize ?? SEARCH_PERFORMANCE_DEFAULT_PAGE_SIZE,
   );
+  const selectionScope = `${projectId}|${tab}|${range}|${device}|${country}|${search.q ?? ""}`;
 
   useEffect(() => {
     setRange(search.dateRange ?? "last_28_days");
@@ -364,6 +365,7 @@ export function SearchPerformancePage({
                       rows={tableRows}
                       keyLabel={tab === "queries" ? "Query" : "Page"}
                       projectId={projectId}
+                      selectionScope={selectionScope}
                       allowKeywordSave={
                         tab === "queries" && !tableQuery.isPlaceholderData
                       }
