@@ -183,6 +183,20 @@ export const estimateRankCheckCost = createServerFn({ method: "POST" })
     return RankTrackingService.estimateCost(data.configId, context.projectId);
   });
 
+export const addTrackingKeywordsWithoutCheck = createServerFn({
+  method: "POST",
+})
+  .middleware(requireProjectContext)
+  .validator(addKeywordsSchema)
+  .handler(async ({ data, context }) => {
+    const { added } = await RankTrackingService.addKeywords(
+      data.configId,
+      context.projectId,
+      data.keywords,
+    );
+    return { added };
+  });
+
 export const addTrackingKeywords = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
   .validator(addKeywordsSchema)

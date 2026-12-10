@@ -120,6 +120,7 @@ function SavedKeywordsPage() {
   const {
     data,
     isLoading,
+    isPlaceholderData,
     isFetching,
     isError,
     error: queryError,
@@ -348,6 +349,9 @@ function SavedKeywordsPage() {
         </div>
 
         <SavedKeywordsBulkActionBar
+          key={projectId}
+          projectId={projectId}
+          trackingRows={isPlaceholderData ? [] : selectedRows}
           selectedCount={selectedCount}
           exportingSelection={exporter.exportingSelection}
           onCopy={() => void handleCopySelectedKeywords()}
