@@ -5,11 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type {
-  OnChangeFn,
-  RowSelectionState,
-  SortingState,
-} from "@tanstack/react-table";
+import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -41,7 +37,7 @@ import {
   removeSavedKeywords,
   updateSavedKeywordTags,
 } from "@/serverFunctions/keywords";
-import type { SavedKeywordTag } from "@/types/keywords";
+import { useSavedKeywordSelection } from "@/client/features/saved-keywords/useSavedKeywordSelection";
 
 export const Route = createFileRoute("/_project/p/$projectId/saved")({
   component: SavedKeywordsPage,
@@ -60,7 +56,6 @@ function SavedKeywordsPage() {
   const [sorting, setSorting] = useState<SortingState>([
     { id: "fetchedAt", desc: true },
   ]);
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showTagModal, setShowTagModal] = useState(false);
@@ -131,8 +126,19 @@ function SavedKeywordsPage() {
   const totalCount = data?.totalCount ?? 0;
   const hasLoadError = isError && data === undefined;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const selectedRows = savedKeywords.filter((row) => rowSelection[row.id]);
-  const selectedIds = selectedRows.map((row) => row.id);
+  const selection = useSavedKeywordSelection(
+    savedKeywords,
+    JSON.stringify([
+      projectId,
+      pageSize,
+      appliedFilters,
+      tagFilterKey,
+      sort,
+      order,
+    ]),
+  );
+  const { rowSelection, selectedRows, selectedIds, selectedRowTags } =
+    selection;
   const selectedCount = selectedIds.length;
 
   const handleCopySelectedKeywords = async () => {
@@ -148,22 +154,6 @@ function SavedKeywordsPage() {
     }
   };
 
-  const selectedRowTags = useMemo<SavedKeywordTag[]>(() => {
-    const map = new Map<string, SavedKeywordTag>();
-    for (const row of selectedRows) {
-      for (const tag of row.tags) {
-        if (!map.has(tag.id)) map.set(tag.id, tag);
-      }
-    }
-    return [...map.values()].toSorted((a, b) =>
-      a.normalizedName.localeCompare(b.normalizedName),
-    );
-  }, [selectedRows]);
-
-  useEffect(() => {
-    setRowSelection({});
-  }, [page, pageSize, appliedFilters, tagFilterKey, sort, order]);
-
   useEffect(() => {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
@@ -175,7 +165,7 @@ function SavedKeywordsPage() {
     mutationFn: (savedKeywordIds: string[]) =>
       removeSavedKeywords({ data: { projectId, savedKeywordIds } }),
     onSuccess: (result) => {
-      setRowSelection({});
+      selection.clearSelection();
       setShowConfirm(false);
       setRemoveError(null);
       void invalidateSavedKeywords();
@@ -206,7 +196,7 @@ function SavedKeywordsPage() {
         },
       }),
     onSuccess: (result) => {
-      setRowSelection({});
+      selection.clearSelection();
       setShowTagModal(false);
       void invalidateSavedKeywords();
       toast.success(
@@ -326,7 +316,7 @@ function SavedKeywordsPage() {
                   isLoading={isLoading}
                   hasActiveFilters={hasActiveFilters}
                   onClearFilters={handleClearAllFilters}
-                  onRowSelectionChange={setRowSelection}
+                  onRowSelectionChange={selection.onRowSelectionChange}
                   onSortingChange={handleSortingChange}
                 />
               </>
@@ -361,7 +351,9 @@ function SavedKeywordsPage() {
             void exporter.exportSelectionSheets(selectedRows)
           }
           onDelete={() => setShowConfirm(true)}
-          onClear={() => setRowSelection({})}
+          onClear={() => {
+            selection.clearSelection();
+          }}
         />
 
         {showConfirm ? (

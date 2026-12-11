@@ -2,6 +2,7 @@ import type { CsvValue } from "@/client/lib/csv";
 import { KEYWORD_RESEARCH_HEADERS } from "@/client/features/keywords/state/keywordControllerActions";
 import type { SavedKeywordRow } from "@/types/keywords";
 import type { GetSavedKeywordsInput } from "@/types/schemas/keywords";
+import type { RowSelectionState } from "@tanstack/react-table";
 
 export const SAVED_KEYWORD_PAGE_SIZES = [50, 100, 250] as const;
 export const SAVED_KEYWORD_EXPORT_HEADERS = [
@@ -9,6 +10,19 @@ export const SAVED_KEYWORD_EXPORT_HEADERS = [
   "Tags",
   "Fetched At",
 ];
+
+export function updateSelectedSavedKeywords(
+  selected: Map<string, SavedKeywordRow>,
+  pageRows: SavedKeywordRow[],
+  selection: RowSelectionState,
+): Map<string, SavedKeywordRow> {
+  const updated = new Map(selected);
+  for (const row of pageRows) {
+    if (selection[row.id]) updated.set(row.id, row);
+    else updated.delete(row.id);
+  }
+  return updated;
+}
 
 export function savedKeywordExportRow(row: SavedKeywordRow): CsvValue[] {
   return [
