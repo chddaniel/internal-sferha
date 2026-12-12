@@ -1,4 +1,10 @@
-import { CalendarDays, Loader2, SlidersHorizontal, Table } from "lucide-react";
+import {
+  BookmarkPlus,
+  CalendarDays,
+  Loader2,
+  SlidersHorizontal,
+  Table,
+} from "lucide-react";
 import { SegmentedToggle } from "@/client/components/SegmentedToggle";
 import { ExportMenu, MoreMenu } from "./ToolbarMenus";
 
@@ -14,6 +20,8 @@ export function RankTrackingTableToolbar({
   historyAvailable,
   onExport,
   onExportToSheets,
+  onSaveToLibrary,
+  savingToLibrary,
   onCopyKeywords,
   onCheckNow,
   onRefreshMetrics,
@@ -37,6 +45,8 @@ export function RankTrackingTableToolbar({
   historyAvailable: boolean;
   onExport: () => void;
   onExportToSheets: () => void;
+  onSaveToLibrary: () => void;
+  savingToLibrary: boolean;
   onCopyKeywords: () => void;
   onCheckNow: () => void;
   onRefreshMetrics: () => void;
@@ -108,6 +118,21 @@ export function RankTrackingTableToolbar({
       )}
 
       <div className="flex-1" />
+
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm gap-1.5"
+        onClick={onSaveToLibrary}
+        disabled={!hasData || savingToLibrary}
+        title="Save the currently filtered tracked keywords to your keyword library"
+      >
+        {savingToLibrary ? (
+          <Loader2 className="size-3.5 animate-spin" />
+        ) : (
+          <BookmarkPlus className="size-3.5" />
+        )}
+        {savingToLibrary ? "Saving…" : "Save to library"}
+      </button>
 
       <ExportMenu
         onExport={onExport}

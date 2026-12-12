@@ -3,6 +3,7 @@ import { TAG_COLOR_KEYS } from "@/shared/tag-colors";
 import { booleanSearchParamSchema } from "@/types/schemas/domain";
 
 const savedKeywordTagSchema = z.string().trim().min(1).max(64);
+export const MAX_SAVED_KEYWORDS_PER_REQUEST = 500;
 const tagColorSchema = z.enum(TAG_COLOR_KEYS);
 const savedKeywordSortFields = [
   "createdAt",
@@ -34,7 +35,10 @@ export const researchKeywordsSchema = z.object({
 export const saveKeywordsSchema = z
   .object({
     projectId: z.string().min(1),
-    keywords: z.array(z.string().min(1)).min(1).max(500),
+    keywords: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(MAX_SAVED_KEYWORDS_PER_REQUEST),
     locationCode: z.number().int().positive().optional(),
     languageCode: z.string().min(2).max(8).optional(),
     tags: z.array(savedKeywordTagSchema).max(20).optional(),

@@ -44,6 +44,7 @@ import { CheckConfirmModal } from "./CheckConfirmModal";
 import { useMetricsRefresh } from "./useMetricsRefresh";
 import { useRankCheckTrigger } from "./useRankCheckTrigger";
 import { useRankRunPolling } from "./useRankRunPolling";
+import { useSaveRankTrackingKeywords } from "./useSaveRankTrackingKeywords";
 
 function deviceVisibility(
   devices: RankTrackingConfig["devices"],
@@ -243,6 +244,12 @@ export function RankTrackingDomainDetail({
     device: activeDevice,
   };
 
+  const saveToLibraryMutation = useSaveRankTrackingKeywords({
+    projectId,
+    locationCode: config.locationCode,
+    languageCode: config.languageCode,
+  });
+
   return (
     <div className="space-y-3">
       <button
@@ -342,6 +349,10 @@ export function RankTrackingDomainDetail({
                   config.locationName,
                 )
           }
+          onSaveToLibrary={() =>
+            saveToLibraryMutation.mutate(filtered.map((row) => row.keyword))
+          }
+          savingToLibrary={saveToLibraryMutation.isPending}
           onCopyKeywords={() => {
             void copyTextToClipboard(filtered.map((r) => r.keyword).join("\n"))
               .then(() => toast.success("Keywords copied to clipboard"))
