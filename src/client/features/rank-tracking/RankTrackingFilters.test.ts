@@ -4,6 +4,7 @@ import {
   applyDomainListFilters,
   applyFilters,
   applyPageTwoOpportunityFilter,
+  applyUnrankedOpportunityFilter,
   countActiveDomainListFilters,
   EMPTY_DOMAIN_LIST_FILTERS,
   EMPTY_FILTERS,
@@ -150,6 +151,39 @@ describe("applyPageTwoOpportunityFilter", () => {
         "mobile",
       ),
     ).toEqual(withFilters({ minMobilePos: "11", maxMobilePos: "20" }));
+  });
+});
+
+describe("applyUnrankedOpportunityFilter", () => {
+  it("targets unranked desktop keywords and preserves other filters", () => {
+    expect(
+      applyUnrankedOpportunityFilter(
+        withFilters({
+          include: "seo",
+          minVolume: "100",
+          minDesktopPos: "3",
+          maxDesktopPos: "8",
+          minMobilePos: "5",
+          maxMobilePos: "10",
+        }),
+        "desktop",
+      ),
+    ).toEqual(
+      withFilters({
+        include: "seo",
+        minVolume: "100",
+        maxDesktopPos: "0",
+      }),
+    );
+  });
+
+  it("targets unranked mobile keywords without requiring desktop to be unranked", () => {
+    expect(
+      applyUnrankedOpportunityFilter(
+        withFilters({ minDesktopPos: "1", maxDesktopPos: "10" }),
+        "mobile",
+      ),
+    ).toEqual(withFilters({ maxMobilePos: "0" }));
   });
 });
 

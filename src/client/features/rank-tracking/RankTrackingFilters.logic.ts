@@ -226,6 +226,19 @@ export function applyPageTwoOpportunityFilter(
   };
 }
 
+export function applyUnrankedOpportunityFilter(
+  filters: Filters,
+  device: "desktop" | "mobile",
+): Filters {
+  return {
+    ...filters,
+    minDesktopPos: "",
+    maxDesktopPos: device === "desktop" ? "0" : "",
+    minMobilePos: "",
+    maxMobilePos: device === "mobile" ? "0" : "",
+  };
+}
+
 export function countActiveFilters(filters: Filters): number {
   let count = 0;
   if (filters.include) count++;

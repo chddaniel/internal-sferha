@@ -1,6 +1,9 @@
-import { RotateCcw, TrendingUp } from "lucide-react";
+import { RotateCcw, SearchX, TrendingUp } from "lucide-react";
 import type { DomainListFilters, Filters } from "./RankTrackingFilters.logic";
-import { applyPageTwoOpportunityFilter } from "./RankTrackingFilters.logic";
+import {
+  applyPageTwoOpportunityFilter,
+  applyUnrankedOpportunityFilter,
+} from "./RankTrackingFilters.logic";
 
 export * from "./RankTrackingFilters.logic";
 
@@ -48,6 +51,18 @@ export function FilterPanel({
           >
             <TrendingUp className="size-3" />
             Page 2 · {activeDevice}
+          </button>
+          <button
+            type="button"
+            className="btn btn-xs btn-outline gap-1"
+            aria-label={`Filter ${activeDevice} rankings to unranked keywords`}
+            title={`Show keywords not ranking on ${activeDevice}`}
+            onClick={() =>
+              setFilters(applyUnrankedOpportunityFilter(filters, activeDevice))
+            }
+          >
+            <SearchX className="size-3" />
+            Unranked · {activeDevice}
           </button>
           <button
             className="btn btn-xs btn-ghost gap-1"
