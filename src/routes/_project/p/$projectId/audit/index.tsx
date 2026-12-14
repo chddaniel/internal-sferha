@@ -35,7 +35,7 @@ export const Route = createFileRoute<"/_project/p/$projectId/audit/">(
 
 function SiteAuditPage() {
   const { projectId } = Route.useParams();
-  const { auditId, tab, url, severity } = Route.useSearch();
+  const { auditId, tab, url, severity, issueQuery } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
   const setSearchParams = useCallback(
@@ -64,10 +64,22 @@ function SiteAuditPage() {
       projectId={projectId}
       auditId={auditId}
       tab={tab}
-      onBack={() => setSearchParams({ auditId: undefined })}
-      onRerun={(startUrl) => setSearchParams({ auditId: undefined, url: startUrl })}
+      onBack={() =>
+        setSearchParams({ auditId: undefined, issueQuery: undefined })
+      }
+      onRerun={(startUrl) =>
+        setSearchParams({
+          auditId: undefined,
+          issueQuery: undefined,
+          url: startUrl,
+        })
+      }
       onTabChange={(nextTab) => setSearchParams({ tab: nextTab })}
       issueFilter={severity}
+      issueQuery={issueQuery ?? ""}
+      onIssueQueryChange={(query) =>
+        setSearchParams({ issueQuery: query || undefined })
+      }
       onIssueFilterChange={(nextSeverity) =>
         setSearchParams({
           severity: nextSeverity === "all" ? undefined : nextSeverity,
@@ -86,6 +98,8 @@ function AuditDetail({
   onTabChange,
   issueFilter,
   onIssueFilterChange,
+  issueQuery,
+  onIssueQueryChange,
 }: {
   projectId: string;
   auditId: string;
@@ -95,6 +109,8 @@ function AuditDetail({
   onTabChange: (tab: "issues" | "pages" | "performance") => void;
   issueFilter: IssueFilter;
   onIssueFilterChange: (filter: IssueFilter) => void;
+  issueQuery: string;
+  onIssueQueryChange: (query: string) => void;
 }) {
   const statusQuery = useQuery({
     queryKey: ["audit-status", projectId, auditId],
@@ -142,7 +158,8 @@ function AuditDetail({
   const status = statusQuery.data;
   const showSupportCta =
     isFailed || (isComplete && status && status.pagesCrawled <= 1);
-  const showRetryCta = isFailed && status && shouldOfferAuditRetry(status.status);
+  const showRetryCta =
+    isFailed && status && shouldOfferAuditRetry(status.status);
 
   return (
     <div className="px-4 py-4 md:px-6 md:py-6 pb-24 md:pb-8 overflow-auto">
@@ -226,6 +243,8 @@ function AuditDetail({
             }}
             issueFilter={issueFilter}
             onIssueFilterChange={onIssueFilterChange}
+            issueQuery={issueQuery}
+            onIssueQueryChange={onIssueQueryChange}
           />
         )}
       </div>

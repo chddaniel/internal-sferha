@@ -29,6 +29,22 @@ export function filterIssueRows(
     : issues.filter((issue) => resolveIssueSeverity(issue) === filter);
 }
 
+export function searchIssueRows(
+  issues: AuditIssueRow[],
+  query: string,
+): AuditIssueRow[] {
+  const term = query.trim().toLowerCase();
+  if (!term) return issues;
+  return issues.filter(({ issueType, pageUrl }) => {
+    const title = getIssueDescriptor(issueType)?.title ?? issueType;
+    return (
+      pageUrl.toLowerCase().includes(term) ||
+      title.toLowerCase().includes(term) ||
+      issueType.toLowerCase().includes(term)
+    );
+  });
+}
+
 export function countIssuesBySeverity(
   issues: AuditIssueRow[],
 ): Record<IssueSeverity, number> {

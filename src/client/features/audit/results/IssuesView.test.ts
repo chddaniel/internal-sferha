@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { auditSearchSchema } from "@/types/schemas/audit";
+import { IssuesView } from "./IssuesView";
 import type { AuditResultsData } from "@/client/features/audit/results/types";
 import {
   countIssuesBySeverity,
   filterIssueRows,
   getUniqueAffectedUrls,
   resolveIssueSeverity,
+  searchIssueRows,
 } from "./IssueFilterLogic";
 
 type AuditIssueRow = AuditResultsData["issues"][number];
@@ -59,5 +64,56 @@ describe("audit issue severity helpers", () => {
       first.pageUrl,
       other.pageUrl,
     ]);
+  });
+});
+
+describe("audit issue search", () => {
+  const critical = {
+    ...issue("missing-title"),
+    pageUrl: "https://example.com/Shop/shoes",
+  };
+  const informational = {
+    ...issue("title-too-long"),
+    pageUrl: "https://example.com/shop/hats",
+  };
+  const other = {
+    ...issue("missing-title"),
+    pageUrl: "https://example.com/about",
+  };
+  const rows = [critical, informational, other];
+
+  it("finds matching URLs and issue titles with case-insensitive search", () => {
+    expect(searchIssueRows(rows, " /SHOP/ ")).toEqual([
+      critical,
+      informational,
+    ]);
+    expect(searchIssueRows(rows, "missing title")).toEqual([critical, other]);
+    expect(searchIssueRows(rows, "  ")).toBe(rows);
+    expect(searchIssueRows(rows, "/blog/")).toEqual([]);
+  });
+
+  it("restores shared filters and renders only groups matching both", () => {
+    const { issueQuery, severity } = auditSearchSchema.parse({
+      issueQuery: "/shop/",
+      severity: "critical",
+    });
+    const markup = renderToStaticMarkup(
+      createElement(IssuesView, {
+        issues: rows,
+        filter: severity,
+        query: issueQuery ?? "",
+        onFilterChange: vi.fn(),
+        onQueryChange: vi.fn(),
+      }),
+    );
+
+    expect(markup).toContain('value="/shop/"');
+    expect(markup).toContain('aria-label="Show all issues (2)"');
+    expect(markup).toContain('aria-label="Show Critical issues (1)"');
+    expect(markup).toContain("Missing title");
+    expect(markup).not.toContain("Title too long");
+    expect(
+      filterIssueRows(searchIssueRows(rows, issueQuery ?? ""), severity),
+    ).toEqual([critical]);
   });
 });

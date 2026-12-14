@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link2, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import {
   exportIssues,
@@ -22,12 +22,13 @@ import {
   IssuesView,
   resolveIssueSeverity,
 } from "@/client/features/audit/results/IssuesView";
-import { filterIssueRows } from "@/client/features/audit/results/IssueFilterLogic";
-import { PagesTable } from "@/client/features/audit/results/PagesTable";
 import {
-  ExportDropdown,
-  PerformanceTable,
-} from "@/client/features/audit/results/ResultsTables";
+  filterIssueRows,
+  searchIssueRows,
+} from "@/client/features/audit/results/IssueFilterLogic";
+import { PagesTable } from "@/client/features/audit/results/PagesTable";
+import { PerformanceTable } from "@/client/features/audit/results/ResultsTables";
+import { ResultsHeader, type ResultsTab } from "./ResultsHeader";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { copyTextToClipboard } from "@/client/lib/clipboard";
 import {
@@ -36,8 +37,6 @@ import {
 } from "@/client/features/audit/auditAnalytics";
 import type { IssueFilter } from "@/client/features/audit/results/IssuesView";
 
-type ResultsTab = "issues" | "pages" | "performance";
-
 export function ResultsView({
   projectId,
   data,
@@ -45,6 +44,8 @@ export function ResultsView({
   onRerun,
   issueFilter,
   onIssueFilterChange,
+  issueQuery,
+  onIssueQueryChange,
   tab,
 }: {
   projectId: string;
@@ -54,6 +55,8 @@ export function ResultsView({
   onRerun: () => void;
   issueFilter: IssueFilter;
   onIssueFilterChange: (filter: IssueFilter) => void;
+  issueQuery: string;
+  onIssueQueryChange: (query: string) => void;
 }) {
   const { audit, pages, lighthouse, issues } = data;
   const hasPerformanceTab = lighthouse.length > 0;
@@ -154,7 +157,13 @@ export function ResultsView({
                 return;
               }
               if (activeTab === "issues") {
-                exportIssues(filterIssueRows(issues, issueFilter), format);
+                exportIssues(
+                  filterIssueRows(
+                    searchIssueRows(issues, issueQuery),
+                    issueFilter,
+                  ),
+                  format,
+                );
                 return;
               }
               exportPages(filteredPages, format);
@@ -166,6 +175,8 @@ export function ResultsView({
               issues={issues}
               filter={issueFilter}
               onFilterChange={onIssueFilterChange}
+              query={issueQuery}
+              onQueryChange={onIssueQueryChange}
             />
           )}
           {activeTab === "pages" && (
@@ -230,83 +241,6 @@ function useResultStats(
   }, [lighthouse]);
 
   return { averageResponseMs, lighthouseSummary };
-}
-
-function ResultsHeader({
-  issueCount,
-  pageCount,
-  lighthouseCount,
-  hasPerformanceTab,
-  activeTab,
-  onTabChange,
-  onRerun,
-  onCopyLink,
-  onExport,
-}: {
-  issueCount: number;
-  pageCount: number;
-  lighthouseCount: number;
-  hasPerformanceTab: boolean;
-  activeTab: string;
-  onTabChange: (tab: ResultsTab) => void;
-  onRerun: () => void;
-  onCopyLink: () => void;
-  onExport: (format: "csv" | "json" | "sheets") => void;
-}) {
-  const tabs: Array<{ tab: ResultsTab; label: string }> = [
-    { tab: "issues", label: `Issues (${issueCount})` },
-    { tab: "pages", label: `Pages (${pageCount})` },
-    ...(hasPerformanceTab
-      ? [
-          {
-            tab: "performance" as const,
-            label: `Performance (${lighthouseCount})`,
-          },
-        ]
-      : []),
-  ];
-
-  return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div role="tablist" className="tabs tabs-border w-fit">
-        {tabs.map(({ label, tab }) => {
-          const isActive = activeTab === tab;
-
-          return (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              className={`tab ${isActive ? "tab-active" : ""}`}
-              onClick={() => onTabChange(tab)}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className="btn btn-outline btn-sm"
-          onClick={onRerun}
-        >
-          Rerun audit
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm gap-1.5"
-          onClick={onCopyLink}
-        >
-          <Link2 className="size-3.5" />
-          Copy link
-        </button>
-        <ExportDropdown onExport={onExport} />
-      </div>
-    </div>
-  );
 }
 
 interface StatItem {

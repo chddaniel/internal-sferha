@@ -54,4 +54,5 @@ export const auditSearchSchema = z.object({
   url: z.string().max(2048).optional().catch(undefined),
   tab: z.enum(auditTabs).catch("issues").default("issues"),
   severity: z.enum(auditIssueSeverities).catch("all").default("all"),
+  issueQuery: z.string().max(2048).optional().catch(undefined),
 });

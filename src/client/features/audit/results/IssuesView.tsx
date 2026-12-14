@@ -15,6 +15,7 @@ import {
   filterIssueRows,
   getUniqueAffectedUrls,
   resolveIssueSeverity,
+  searchIssueRows,
   type IssueFilter,
 } from "@/client/features/audit/results/IssueFilterLogic";
 
@@ -96,15 +97,26 @@ export function IssuesView({
   issues,
   filter = "all",
   onFilterChange,
+  query,
+  onQueryChange,
 }: {
   issues: AuditIssueRow[];
   filter?: IssueFilter;
   onFilterChange?: (filter: IssueFilter) => void;
+  query: string;
+  onQueryChange: (query: string) => void;
 }) {
   const [localFilter, setLocalFilter] = useState<IssueFilter>(filter);
   const activeFilter = onFilterChange ? filter : localFilter;
-  const severityCounts = useMemo(() => countIssuesBySeverity(issues), [issues]);
-  const groups = useMemo(() => groupIssues(issues), [issues]);
+  const matches = useMemo(
+    () => searchIssueRows(issues, query),
+    [issues, query],
+  );
+  const severityCounts = useMemo(
+    () => countIssuesBySeverity(matches),
+    [matches],
+  );
+  const groups = useMemo(() => groupIssues(matches), [matches]);
   const filteredGroups = useMemo(
     () => filterIssueGroups(groups, activeFilter),
     [activeFilter, groups],
@@ -135,6 +147,28 @@ export function IssuesView({
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex w-full max-w-sm flex-col gap-1 text-sm">
+          Search issues
+          <input
+            type="search"
+            className="input input-bordered input-sm w-full"
+            placeholder="Issue name or page URL"
+            maxLength={2048}
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+          />
+        </label>
+        {query && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => onQueryChange("")}
+          >
+            Clear search
+          </button>
+        )}
+      </div>
       <div
         className="flex flex-wrap items-center gap-2"
         role="group"
@@ -146,7 +180,7 @@ export function IssuesView({
             type="button"
             className={`btn btn-xs ${activeFilter === option ? "btn-primary" : "btn-ghost"}`}
             aria-pressed={activeFilter === option}
-            aria-label={`Show ${option === "all" ? "all" : SEVERITY_LABEL[option]} issues (${option === "all" ? issues.length : severityCounts[option]})`}
+            aria-label={`Show ${option === "all" ? "all" : SEVERITY_LABEL[option]} issues (${option === "all" ? matches.length : severityCounts[option]})`}
             onClick={() => {
               setLocalFilter(option);
               onFilterChange?.(option);
@@ -157,21 +191,22 @@ export function IssuesView({
           >
             {option === "all" ? "All issues" : SEVERITY_LABEL[option]}
             <span className="badge badge-xs border-0 bg-base-content/10 tabular-nums">
-              {option === "all" ? issues.length : severityCounts[option]}
+              {option === "all" ? matches.length : severityCounts[option]}
             </span>
           </button>
         ))}
-        {activeFilter !== "all" && filteredGroups.length === 0 && (
-          <span className="text-xs text-base-content/50">
-            No {activeFilter} issues in this audit.
-          </span>
-        )}
       </div>
-      <div className="border border-base-300 rounded-lg overflow-hidden">
-        {sections.map((section) => (
-          <IssueSection key={section.severity} section={section} />
-        ))}
-      </div>
+      {sections.length > 0 ? (
+        <div className="border border-base-300 rounded-lg overflow-hidden">
+          {sections.map((section) => (
+            <IssueSection key={section.severity} section={section} />
+          ))}
+        </div>
+      ) : (
+        <p role="status" className="py-4 text-sm text-base-content/60">
+          No issues match the current filters.
+        </p>
+      )}
     </div>
   );
 }
