@@ -2,8 +2,9 @@ import { toast } from "sonner";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { captureClientEvent } from "@/client/lib/posthog";
 import type { KeywordRow } from "@/client/features/domain/types";
+import { MAX_SAVED_KEYWORDS_PER_REQUEST } from "@/types/schemas/keywords";
 
-type SaveMutation = (payload: {
+type SavePayload = {
   projectId: string;
   keywords: string[];
   locationCode?: number;
@@ -13,23 +14,20 @@ type SaveMutation = (payload: {
     cpc?: number | null;
     keywordDifficulty?: number | null;
   }>;
-}) => void;
-
-type SaveOptions = {
-  onSuccess?: () => void;
-  onError?: (error: unknown) => void;
 };
 
-export function saveSelectedKeywords({
+type SaveMutation = (payload: SavePayload) => Promise<unknown>;
+
+export async function saveSelectedKeywords({
   selectedKeywords,
-  filteredKeywords,
+  selectedRows,
   save,
   projectId,
   locationCode,
 }: {
   selectedKeywords: Set<string>;
-  filteredKeywords: KeywordRow[];
-  save: (payload: Parameters<SaveMutation>[0], opts?: SaveOptions) => void;
+  selectedRows: KeywordRow[];
+  save: SaveMutation;
   projectId: string;
   locationCode?: number;
 }) {
@@ -38,32 +36,53 @@ export function saveSelectedKeywords({
     return;
   }
 
-  const selectedRows = filteredKeywords.filter((row) =>
-    selectedKeywords.has(row.keyword),
-  );
-  save(
-    {
-      projectId,
-      keywords: [...selectedKeywords],
-      locationCode,
-      metrics: selectedRows.map((row) => ({
-        keyword: row.keyword,
-        searchVolume: row.searchVolume,
-        cpc: row.cpc,
-        keywordDifficulty: row.keywordDifficulty,
-      })),
-    },
-    {
-      onSuccess: () => {
-        captureClientEvent("keyword:save", {
-          source_feature: "domain_overview",
-          keyword_count: selectedKeywords.size,
-        });
-        toast.success(`Saved ${selectedKeywords.size} keywords`);
-      },
-      onError: (error: unknown) => {
-        toast.error(getStandardErrorMessage(error, "Save failed."));
-      },
-    },
-  );
+  const rowsByKeyword = new Map(selectedRows.map((row) => [row.keyword, row]));
+  const keywords = [...selectedKeywords];
+  let savedCount = 0;
+
+  try {
+    for (
+      let start = 0;
+      start < keywords.length;
+      start += MAX_SAVED_KEYWORDS_PER_REQUEST
+    ) {
+      const batch = keywords.slice(
+        start,
+        start + MAX_SAVED_KEYWORDS_PER_REQUEST,
+      );
+      await save({
+        projectId,
+        keywords: batch,
+        locationCode,
+        metrics: batch.flatMap((keyword) => {
+          const row = rowsByKeyword.get(keyword);
+          return row
+            ? [
+                {
+                  keyword,
+                  searchVolume: row.searchVolume,
+                  cpc: row.cpc,
+                  keywordDifficulty: row.keywordDifficulty,
+                },
+              ]
+            : [];
+        }),
+      });
+      savedCount += batch.length;
+    }
+  } catch (error) {
+    const message = getStandardErrorMessage(error, "Save failed.");
+    toast.error(
+      savedCount > 0
+        ? `Saved ${savedCount} of ${keywords.length} keywords. ${message}`
+        : message,
+    );
+    return;
+  }
+
+  captureClientEvent("keyword:save", {
+    source_feature: "domain_overview",
+    keyword_count: savedCount,
+  });
+  toast.success(`Saved ${savedCount} keywords`);
 }

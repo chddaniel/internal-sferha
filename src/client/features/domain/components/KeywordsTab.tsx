@@ -86,9 +86,9 @@ export function KeywordsTab({
   onPageSizeChange,
 }: Props) {
   const queryClient = useQueryClient();
-  const [selectedKeywords, setSelectedKeywords] = useState<Set<string>>(
-    new Set(),
-  );
+  const [selectedKeywordRows, setSelectedKeywordRows] = useState<
+    Map<string, KeywordRow>
+  >(() => new Map());
   const [showFilters, setShowFilters] = useState(false);
   const filterPreferences = useDomainKeywordFilterPreferences(
     `${projectId}:${domain}`,
@@ -126,46 +126,63 @@ export function KeywordsTab({
     isPending: query.isPending,
     rows: rows.length,
     totalCount,
-    selectedCount: selectedKeywords.size,
+    selectedCount: selectedKeywordRows.size,
     activeTab: routeState.tab,
     page: routeState.page,
     sort: routeState.sort,
     order: routeState.order,
   });
 
+  const selectionScope = JSON.stringify([
+    projectId,
+    domain.toLowerCase(),
+    routeState.subdomains,
+    routeState.locationCode,
+    appliedFilters,
+  ]);
+  const selectedKeywords = useMemo(
+    () => new Set(selectedKeywordRows.keys()),
+    [selectedKeywordRows],
+  );
   const visibleKeywords = useMemo(() => rows.map((r) => r.keyword), [rows]);
   useEffect(() => {
-    const visibleSet = new Set(visibleKeywords);
-    setSelectedKeywords((prev) => {
-      const next = new Set([...prev].filter((k) => visibleSet.has(k)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [visibleKeywords]);
+    setSelectedKeywordRows(new Map());
+  }, [selectionScope]);
 
-  const toggleKeywordSelection = useCallback((keyword: string) => {
-    setSelectedKeywords((prev) => {
-      const next = new Set(prev);
-      if (next.has(keyword)) next.delete(keyword);
-      else next.add(keyword);
-      return next;
-    });
-  }, []);
+  const rowsByKeyword = useMemo(
+    () => new Map(rows.map((row) => [row.keyword, row])),
+    [rows],
+  );
+
+  const toggleKeywordSelection = useCallback(
+    (keyword: string) => {
+      const row = rowsByKeyword.get(keyword);
+      if (!row) return;
+      setSelectedKeywordRows((prev) => {
+        const next = new Map(prev);
+        if (next.has(keyword)) next.delete(keyword);
+        else next.set(keyword, row);
+        return next;
+      });
+    },
+    [rowsByKeyword],
+  );
 
   const saveMutation = useSaveKeywordsMutation({ projectId, queryClient });
   const handleSaveKeywords = useCallback(() => {
-    saveSelectedKeywords({
+    void saveSelectedKeywords({
       selectedKeywords,
-      filteredKeywords: rows,
-      save: saveMutation.mutate,
+      selectedRows: [...selectedKeywordRows.values()],
+      save: saveMutation.mutateAsync,
       projectId,
       locationCode: routeState.sentLocationCode,
     });
   }, [
     projectId,
     routeState.sentLocationCode,
-    rows,
-    saveMutation.mutate,
+    saveMutation.mutateAsync,
     selectedKeywords,
+    selectedKeywordRows,
   ]);
 
   const applyFilters = useCallback(
@@ -199,8 +216,8 @@ export function KeywordsTab({
 
   const exportTable = useMemo(() => keywordsToTable(rows), [rows]);
   const selectedExportTable = useMemo(
-    () => keywordsToTable(rows.filter((r) => selectedKeywords.has(r.keyword))),
-    [rows, selectedKeywords],
+    () => keywordsToTable([...selectedKeywordRows.values()]),
+    [selectedKeywordRows],
   );
 
   const handleCopy = async () => {
@@ -212,9 +229,7 @@ export function KeywordsTab({
     }
   };
   const handleCopySelectedKeywords = async () => {
-    const selectedRows = rows.filter((row) =>
-      selectedKeywords.has(row.keyword),
-    );
+    const selectedRows = [...selectedKeywordRows.values()];
     try {
       await copyTextToClipboard(
         selectedRows.map((row) => row.keyword).join("\n"),
@@ -267,8 +282,8 @@ export function KeywordsTab({
   return (
     <>
       <TableBulkActionBar
-        selectedCount={selectedKeywords.size}
-        onClear={() => setSelectedKeywords(new Set())}
+        selectedCount={selectedKeywordRows.size}
+        onClear={() => setSelectedKeywordRows(new Map())}
         actions={
           <div className="flex items-center px-1.5">
             <TableBulkActionButton
@@ -280,9 +295,9 @@ export function KeywordsTab({
             <TableBulkActionButton
               icon={<Save className="size-3.5" />}
               onClick={handleSaveKeywords}
-              disabled={!canSaveKeywords}
+              disabled={!canSaveKeywords || saveMutation.isPending}
             >
-              Save Keywords
+              {saveMutation.isPending ? "Saving…" : "Save Keywords"}
             </TableBulkActionButton>
             <TableBulkExportMenu
               actions={[
