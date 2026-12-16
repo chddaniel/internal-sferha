@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Copy, Loader2, Save } from "lucide-react";
+import { ChartNoAxesCombined, Copy, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   AppDataTable,
@@ -12,6 +12,7 @@ import {
   TableBulkActionButton,
 } from "@/client/components/table/TableBulkActionBar";
 import { TablePagination } from "@/client/components/table/TablePagination";
+import { TrackSavedKeywordsModal } from "@/client/features/saved-keywords/TrackSavedKeywordsModal";
 import {
   buildStrikingColumns,
   formatCount,
@@ -215,6 +216,7 @@ export function StrikingDistanceTable({
   const queryClient = useQueryClient();
   const anchorRef = useSelectionAnchor();
   const [rowSelection, setRowSelection] = useState({});
+  const [trackingDraft, setTrackingDraft] = useState<string[] | null>(null);
   const columns = useMemo(() => buildStrikingColumns(anchorRef), [anchorRef]);
   const table = useAppTable({
     data: rows,
@@ -316,6 +318,12 @@ export function StrikingDistanceTable({
         actions={
           <div className="flex items-center gap-1 px-1.5">
             <TableBulkActionButton
+              icon={<ChartNoAxesCombined className="size-3.5" />}
+              onClick={() => setTrackingDraft(selectedQueries)}
+            >
+              Track
+            </TableBulkActionButton>
+            <TableBulkActionButton
               icon={<Copy className="size-3.5" />}
               onClick={() => void copyKeywords()}
             >
@@ -337,6 +345,13 @@ export function StrikingDistanceTable({
           </div>
         }
       />
+      {trackingDraft ? (
+        <TrackSavedKeywordsModal
+          projectId={projectId}
+          keywords={trackingDraft}
+          onClose={() => setTrackingDraft(null)}
+        />
+      ) : null}
     </>
   );
 }

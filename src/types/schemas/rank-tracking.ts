@@ -1,7 +1,10 @@
 import type { InferSelectModel } from "drizzle-orm";
 import { z } from "zod";
 import { rankTrackingConfigs } from "@/db/schema";
-import { MAX_TRACKED_KEYWORD_LENGTH } from "@/shared/rank-tracking";
+import {
+  MAX_TRACKED_KEYWORD_LENGTH,
+  MAX_TRACKING_KEYWORD_BATCH,
+} from "@/shared/rank-tracking";
 import { domainField } from "@/types/schemas/domain";
 
 // ---------------------------------------------------------------------------
@@ -107,7 +110,7 @@ export const addKeywordsSchema = z.object({
   keywords: z
     .array(z.string().min(1).max(MAX_TRACKED_KEYWORD_LENGTH))
     .min(1)
-    .max(2000),
+    .max(MAX_TRACKING_KEYWORD_BATCH),
 });
 
 export const removeKeywordsSchema = z.object({

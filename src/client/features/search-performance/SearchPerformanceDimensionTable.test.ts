@@ -12,6 +12,9 @@ vi.mock("@tanstack/react-query", () => ({
   useQueryClient: mockUseQueryClient,
 }));
 vi.mock("@/serverFunctions/keywords", () => ({ saveKeywords: vi.fn() }));
+vi.mock("@/client/features/saved-keywords/TrackSavedKeywordsModal", () => ({
+  TrackSavedKeywordsModal: () => null,
+}));
 vi.mock("@/client/lib/posthog", () => ({ captureClientEvent: vi.fn() }));
 
 import {

@@ -7,7 +7,10 @@ import {
   addTrackingKeywordsWithoutCheck,
   getRankTrackingConfigs,
 } from "@/serverFunctions/rank-tracking";
-import { MAX_TRACKED_KEYWORD_LENGTH } from "@/shared/rank-tracking";
+import {
+  MAX_TRACKED_KEYWORD_LENGTH,
+  MAX_TRACKING_KEYWORD_BATCH,
+} from "@/shared/rank-tracking";
 
 export function TrackSavedKeywordsModal({
   projectId,
@@ -27,7 +30,8 @@ export function TrackSavedKeywordsModal({
   });
   const target = configs.data?.find((config) => config.id === configId);
   const eligible = keywords.filter(
-    (keyword) => keyword.length <= MAX_TRACKED_KEYWORD_LENGTH,
+    (keyword) =>
+      keyword.trim().length > 0 && keyword.length <= MAX_TRACKED_KEYWORD_LENGTH,
   );
   const skipped = keywords.length - eligible.length;
   const add = useMutation({
@@ -53,7 +57,7 @@ export function TrackSavedKeywordsModal({
       onClose={add.isPending ? undefined : onClose}
     >
       <h3 id={titleId} className="text-lg font-semibold">
-        Track saved keywords
+        Track keywords
       </h3>
       {add.isSuccess ? (
         <p role="status">
@@ -71,9 +75,13 @@ export function TrackSavedKeywordsModal({
           </p>
           {skipped > 0 ? (
             <p className="text-sm text-warning">
-              {skipped} selected keywords exceed the{" "}
-              {MAX_TRACKED_KEYWORD_LENGTH}
-              -character limit and will be skipped.
+              {skipped} empty or overlength keywords will be skipped. The limit
+              is {MAX_TRACKED_KEYWORD_LENGTH} characters.
+            </p>
+          ) : null}
+          {eligible.length > MAX_TRACKING_KEYWORD_BATCH ? (
+            <p role="alert" className="text-sm text-warning">
+              Select at most {MAX_TRACKING_KEYWORD_BATCH} keywords per request.
             </p>
           ) : null}
           {configs.isPending ? (
@@ -168,6 +176,7 @@ export function TrackSavedKeywordsModal({
               !target ||
               configs.isError ||
               eligible.length === 0 ||
+              eligible.length > MAX_TRACKING_KEYWORD_BATCH ||
               add.isPending
             }
             onClick={() => add.mutate(configId)}

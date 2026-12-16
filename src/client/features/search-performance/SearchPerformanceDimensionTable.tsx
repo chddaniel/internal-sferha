@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { Loader2, Save } from "lucide-react";
+import { ChartNoAxesCombined, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import {
   AppDataTable,
@@ -14,6 +14,7 @@ import {
   TableBulkActionButton,
 } from "@/client/components/table/TableBulkActionBar";
 import { buildDimensionColumns } from "@/client/features/search-performance/SearchPerformanceColumns";
+import { TrackSavedKeywordsModal } from "@/client/features/saved-keywords/TrackSavedKeywordsModal";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { saveKeywords } from "@/serverFunctions/keywords";
@@ -47,6 +48,7 @@ export function DimensionTable({
   const queryClient = useQueryClient();
   const selectionAnchorRef = useSelectionAnchor();
   const [rowSelection, setRowSelection] = useState({});
+  const [trackingDraft, setTrackingDraft] = useState<string[] | null>(null);
   useEffect(() => setRowSelection({}), [selectionScope]);
 
   const columns = useMemo(() => {
@@ -104,6 +106,12 @@ export function DimensionTable({
             actions={
               <div className="flex items-center px-1.5">
                 <TableBulkActionButton
+                  icon={<ChartNoAxesCombined className="size-3.5" />}
+                  onClick={() => setTrackingDraft(selectedKeywords)}
+                >
+                  Track
+                </TableBulkActionButton>
+                <TableBulkActionButton
                   icon={
                     saveMutation.isPending ? (
                       <Loader2 className="size-3.5 animate-spin" />
@@ -140,6 +148,13 @@ export function DimensionTable({
           </div>
         }
       />
+      {trackingDraft ? (
+        <TrackSavedKeywordsModal
+          projectId={projectId}
+          keywords={trackingDraft}
+          onClose={() => setTrackingDraft(null)}
+        />
+      ) : null}
     </>
   );
 }
