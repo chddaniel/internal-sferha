@@ -1,9 +1,14 @@
+import {
+  canCompareAudits,
+  compareAuditIssues,
+} from "@/shared/audit-comparison";
 import { env } from "cloudflare:workers";
 import {
   customerHasManagedAccess,
   customerHasPaidPlan,
   type BillingCustomerContext,
 } from "@/server/billing/subscription";
+import { getAuditIssueSnapshot } from "@/server/features/audit/repositories/auditSummaryQueries";
 import { AuditRepository } from "@/server/features/audit/repositories/AuditRepository";
 import {
   AUDIT_LIMITS,
@@ -187,6 +192,30 @@ async function getResults(auditId: string, projectId: string) {
   };
 }
 
+async function compareIssues(
+  projectId: string,
+  baselineId: string,
+  currentId: string,
+) {
+  const [baseline, current] = await Promise.all([
+    AuditRepository.getAuditForProject(baselineId, projectId),
+    AuditRepository.getAuditForProject(currentId, projectId),
+  ]);
+  if (!baseline || !current) throw new AppError("NOT_FOUND");
+  if (!canCompareAudits(baseline, current)) {
+    throw new AppError(
+      "CONFLICT",
+      "Choose two completed audits of the same start URL in chronological order.",
+    );
+  }
+
+  const [before, after] = await Promise.all([
+    getAuditIssueSnapshot(baseline.id),
+    getAuditIssueSnapshot(current.id),
+  ]);
+  return compareAuditIssues(before, after);
+}
+
 async function getHistory(projectId: string) {
   const auditList = await AuditRepository.getAuditsByProject(projectId);
 
@@ -266,5 +295,6 @@ export const AuditService = {
   getCrawlProgress,
   getResults,
   getHistory,
+  compareIssues,
   remove,
 } as const;

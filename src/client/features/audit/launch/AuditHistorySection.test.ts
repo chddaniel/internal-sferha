@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildAuditReviewUrl } from "./AuditHistorySection";
+
+vi.mock("@/serverFunctions/audit", () => ({
+  getAuditIssueComparison: vi.fn(),
+}));
 
 describe("audit history links", () => {
   it("replaces transient search state with the selected audit", () => {

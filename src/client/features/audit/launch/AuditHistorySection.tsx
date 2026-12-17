@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Link2, MoreHorizontal, ScanSearch, Trash2 } from "lucide-react";
 import type { getAuditHistory } from "@/serverFunctions/audit";
@@ -6,6 +7,8 @@ import { copyTextToClipboard } from "@/client/lib/clipboard";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { AUDIT_EVENTS } from "@/client/features/audit/auditAnalytics";
 import { toast } from "sonner";
+import { canCompareAudits } from "@/shared/audit-comparison";
+import { AuditComparisonModal } from "./AuditComparisonModal";
 
 export function buildAuditReviewUrl(
   currentUrl: string,
@@ -31,6 +34,21 @@ export function AuditHistorySection({
   onDelete: (auditId: string) => void;
   onRerun: (startUrl: string) => void;
 }) {
+  const [comparisonId, setComparisonId] = useState<string>();
+  const current = history.find((audit) => audit.id === comparisonId);
+  const oldestByUrl = new Map<string, number>();
+  for (const audit of history) {
+    if (audit.status !== "completed") continue;
+    const time = Date.parse(audit.startedAt);
+    oldestByUrl.set(
+      audit.startUrl,
+      Math.min(time, oldestByUrl.get(audit.startUrl) ?? time),
+    );
+  }
+  const [firstBaseline, ...otherBaselines] = current
+    ? history.filter((audit) => canCompareAudits(audit, current))
+    : [];
+
   if (history.length === 0 && !isLoading) {
     return (
       <div className="flex items-center justify-center py-16">
@@ -88,6 +106,13 @@ export function AuditHistorySection({
                       projectId={projectId}
                       auditId={audit.id}
                       startUrl={audit.startUrl}
+                      onCompare={
+                        audit.status === "completed" &&
+                        Date.parse(audit.startedAt) >
+                          (oldestByUrl.get(audit.startUrl) ?? Infinity)
+                          ? () => setComparisonId(audit.id)
+                          : undefined
+                      }
                       onDelete={onDelete}
                       onRerun={onRerun}
                     />
@@ -98,6 +123,15 @@ export function AuditHistorySection({
           </table>
         </div>
       </div>
+      {current && firstBaseline && (
+        <AuditComparisonModal
+          key={current.id}
+          projectId={projectId}
+          current={current}
+          baselines={[firstBaseline, ...otherBaselines]}
+          onClose={() => setComparisonId(undefined)}
+        />
+      )}
     </div>
   );
 }
@@ -106,17 +140,19 @@ function HistoryActions({
   projectId,
   auditId,
   startUrl,
+  onCompare,
   onDelete,
   onRerun,
 }: {
   projectId: string;
   auditId: string;
   startUrl: string;
+  onCompare?: () => void;
   onDelete: (auditId: string) => void;
   onRerun: (startUrl: string) => void;
 }) {
   return (
-    <div className="flex items-center justify-end gap-2 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+    <div className="flex items-center justify-end gap-2">
       <Link
         to="/p/$projectId/audit"
         params={{ projectId }}
@@ -132,6 +168,15 @@ function HistoryActions({
       >
         Rerun
       </button>
+      {onCompare && (
+        <button
+          type="button"
+          className="btn btn-outline btn-xs"
+          onClick={onCompare}
+        >
+          Compare
+        </button>
+      )}
       <div className="dropdown dropdown-end">
         <button
           type="button"

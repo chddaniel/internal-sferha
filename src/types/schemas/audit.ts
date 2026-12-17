@@ -30,6 +30,12 @@ export const getAuditResultsSchema = z.object({
   auditId: z.string().min(1),
 });
 
+export const compareAuditIssuesSchema = z.object({
+  projectId: z.string().min(1),
+  baselineId: z.string().min(1),
+  currentId: z.string().min(1),
+});
+
 export const getAuditHistorySchema = z.object({
   projectId: z.string().min(1),
 });

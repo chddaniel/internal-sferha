@@ -5,6 +5,7 @@ import { captureServerEvent } from "@/server/lib/posthog";
 import { requireProjectContext } from "@/serverFunctions/middleware";
 import {
   deleteAuditSchema,
+  compareAuditIssuesSchema,
   getAuditHistorySchema,
   getAuditResultsSchema,
   getAuditStatusSchema,
@@ -60,6 +61,17 @@ export const getAuditResults = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     return AuditService.getResults(data.auditId, context.projectId);
   });
+
+export const getAuditIssueComparison = createServerFn({ method: "POST" })
+  .middleware(requireProjectContext)
+  .validator(compareAuditIssuesSchema)
+  .handler(({ data, context }) =>
+    AuditService.compareIssues(
+      context.projectId,
+      data.baselineId,
+      data.currentId,
+    ),
+  );
 
 export const getAuditHistory = createServerFn({ method: "POST" })
   .middleware(requireProjectContext)
