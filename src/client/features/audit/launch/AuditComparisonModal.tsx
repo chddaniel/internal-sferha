@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { downloadAuditComparison } from "./auditComparisonExport";
 import { Modal } from "@/client/components/Modal";
 import { formatStartedAt } from "@/client/features/audit/shared";
 import { copyTextToClipboard } from "@/client/lib/clipboard";
@@ -28,8 +29,9 @@ export function AuditComparisonModal({
 }) {
   const titleId = useId();
   const [selectedId, setSelectedId] = useState(baselines[0].id);
-  const baselineId =
-    baselines.find(({ id }) => id === selectedId)?.id ?? baselines[0].id;
+  const baseline =
+    baselines.find(({ id }) => id === selectedId) ?? baselines[0];
+  const baselineId = baseline.id;
   const comparison = useQuery({
     queryKey: ["audit-issue-comparison", projectId, baselineId, current.id],
     queryFn: () =>
@@ -86,6 +88,25 @@ export function AuditComparisonModal({
         </div>
       )}
       {comparison.data && <ComparisonReport data={comparison.data} />}
+      {comparison.data && (
+        <button
+          type="button"
+          className="btn btn-outline btn-sm self-start"
+          disabled={comparison.data.groups.length === 0 || comparison.isError}
+          onClick={() => {
+            if (comparison.data) {
+              downloadAuditComparison(
+                comparison.data,
+                baseline,
+                current,
+                current.startUrl,
+              );
+            }
+          }}
+        >
+          Download comparison CSV
+        </button>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
         <Link
           className="btn btn-ghost btn-sm"
