@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -20,17 +20,20 @@ export function AuditComparisonModal({
   projectId,
   current,
   baselines,
+  baselineId: requestedBaselineId,
+  onBaselineChange,
   onClose,
 }: {
   projectId: string;
   current: AuditHistoryRow;
   baselines: [AuditHistoryRow, ...AuditHistoryRow[]];
+  baselineId?: string;
+  onBaselineChange: (id: string) => void;
   onClose: () => void;
 }) {
   const titleId = useId();
-  const [selectedId, setSelectedId] = useState(baselines[0].id);
   const baseline =
-    baselines.find(({ id }) => id === selectedId) ?? baselines[0];
+    baselines.find(({ id }) => id === requestedBaselineId) ?? baselines[0];
   const baselineId = baseline.id;
   const comparison = useQuery({
     queryKey: ["audit-issue-comparison", projectId, baselineId, current.id],
@@ -56,7 +59,7 @@ export function AuditComparisonModal({
           <select
             className="select select-bordered select-sm"
             value={baselineId}
-            onChange={(event) => setSelectedId(event.target.value)}
+            onChange={(event) => onBaselineChange(event.target.value)}
           >
             {baselines.map((audit) => (
               <option key={audit.id} value={audit.id}>
@@ -108,6 +111,20 @@ export function AuditComparisonModal({
         </button>
       )}
       <div className="flex flex-wrap justify-end gap-2">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            void copyTextToClipboard(
+              buildComparisonUrl(window.location.href, current.id, baselineId),
+            ).then(
+              () => toast.success("Comparison link copied"),
+              () => toast.error("Could not copy comparison link"),
+            );
+          }}
+        >
+          Copy comparison link
+        </button>
         <Link
           className="btn btn-ghost btn-sm"
           to="/p/$projectId/audit"
@@ -226,4 +243,18 @@ function ChangedUrls({ label, urls }: { label: string; urls: string[] }) {
       )}
     </div>
   );
+}
+
+export function buildComparisonUrl(
+  currentUrl: string,
+  currentId: string,
+  baselineId: string,
+) {
+  const url = new URL(currentUrl);
+  url.search = new URLSearchParams({
+    compareCurrent: currentId,
+    compareBaseline: baselineId,
+  }).toString();
+  url.hash = "";
+  return url.toString();
 }

@@ -9,6 +9,9 @@ import { isHostedClientAuthMode } from "@/lib/auth-mode";
 type LaunchViewProps = {
   projectId: string;
   initialUrl?: string;
+  compareCurrent?: string;
+  compareBaseline?: string;
+  onComparisonChange: (current?: string, baseline?: string) => void;
   onAuditStarted: (auditId: string) => void;
   onRerun: (startUrl: string) => void;
 };
@@ -44,6 +47,9 @@ function LaunchContent({
   projectId,
   isFreePlan,
   initialUrl,
+  compareCurrent,
+  compareBaseline,
+  onComparisonChange,
   onAuditStarted,
   onRerun,
 }: LaunchViewProps & { isFreePlan: boolean }) {
@@ -74,6 +80,9 @@ function LaunchContent({
 
         <AuditHistorySection
           projectId={projectId}
+          compareCurrent={compareCurrent}
+          compareBaseline={compareBaseline}
+          onComparisonChange={onComparisonChange}
           history={controller.historyQuery.data ?? []}
           isLoading={controller.historyQuery.isLoading}
           onDelete={controller.deleteAudit}

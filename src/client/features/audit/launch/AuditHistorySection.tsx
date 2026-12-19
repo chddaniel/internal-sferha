@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Link2, MoreHorizontal, ScanSearch, Trash2 } from "lucide-react";
 import type { getAuditHistory } from "@/serverFunctions/audit";
@@ -23,19 +22,24 @@ export function buildAuditReviewUrl(
 
 export function AuditHistorySection({
   projectId,
+  compareCurrent,
+  compareBaseline,
+  onComparisonChange,
   history,
   isLoading,
   onDelete,
   onRerun,
 }: {
   projectId: string;
+  compareCurrent?: string;
+  compareBaseline?: string;
+  onComparisonChange: (current?: string, baseline?: string) => void;
   history: Awaited<ReturnType<typeof getAuditHistory>>;
   isLoading: boolean;
   onDelete: (auditId: string) => void;
   onRerun: (startUrl: string) => void;
 }) {
-  const [comparisonId, setComparisonId] = useState<string>();
-  const current = history.find((audit) => audit.id === comparisonId);
+  const current = history.find((audit) => audit.id === compareCurrent);
   const oldestByUrl = new Map<string, number>();
   for (const audit of history) {
     if (audit.status !== "completed") continue;
@@ -73,6 +77,21 @@ export function AuditHistorySection({
     <div className="card bg-base-100 border border-base-300">
       <div className="card-body gap-3">
         <h2 className="card-title text-base">Previous Audits</h2>
+        {compareCurrent && !isLoading && (!current || !firstBaseline) && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 text-sm text-warning"
+          >
+            This comparison is unavailable in this project.
+            <button
+              type="button"
+              className="btn btn-ghost btn-xs"
+              onClick={() => onComparisonChange()}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="table table-sm">
             <thead>
@@ -110,7 +129,7 @@ export function AuditHistorySection({
                         audit.status === "completed" &&
                         Date.parse(audit.startedAt) >
                           (oldestByUrl.get(audit.startUrl) ?? Infinity)
-                          ? () => setComparisonId(audit.id)
+                          ? () => onComparisonChange(audit.id)
                           : undefined
                       }
                       onDelete={onDelete}
@@ -129,7 +148,11 @@ export function AuditHistorySection({
           projectId={projectId}
           current={current}
           baselines={[firstBaseline, ...otherBaselines]}
-          onClose={() => setComparisonId(undefined)}
+          baselineId={compareBaseline}
+          onBaselineChange={(baseline) =>
+            onComparisonChange(current.id, baseline)
+          }
+          onClose={() => onComparisonChange()}
         />
       )}
     </div>

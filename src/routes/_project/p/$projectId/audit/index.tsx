@@ -35,7 +35,15 @@ export const Route = createFileRoute<"/_project/p/$projectId/audit/">(
 
 function SiteAuditPage() {
   const { projectId } = Route.useParams();
-  const { auditId, tab, url, severity, issueQuery } = Route.useSearch();
+  const {
+    auditId,
+    tab,
+    url,
+    severity,
+    issueQuery,
+    compareCurrent,
+    compareBaseline,
+  } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
   const setSearchParams = useCallback(
@@ -53,6 +61,14 @@ function SiteAuditPage() {
       <LaunchView
         projectId={projectId}
         initialUrl={url}
+        compareCurrent={compareCurrent}
+        compareBaseline={compareBaseline}
+        onComparisonChange={(current, baseline) =>
+          setSearchParams({
+            compareCurrent: current,
+            compareBaseline: baseline,
+          })
+        }
         onAuditStarted={(id) => setSearchParams({ auditId: id })}
         onRerun={(startUrl) => setSearchParams({ url: startUrl })}
       />
