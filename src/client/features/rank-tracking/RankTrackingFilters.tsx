@@ -1,5 +1,9 @@
 import { RotateCcw, SearchX, TrendingUp } from "lucide-react";
-import type { DomainListFilters, Filters } from "./RankTrackingFilters.logic";
+import type {
+  DomainListFilters,
+  Filters,
+  RankMovement,
+} from "./RankTrackingFilters.logic";
 import {
   applyPageTwoOpportunityFilter,
   applyUnrankedOpportunityFilter,
@@ -74,6 +78,24 @@ export function FilterPanel({
           </button>
         </div>
       </div>
+      <label className="flex flex-col gap-1 text-sm">
+        Rank movement · {activeDevice}
+        <select
+          className="select select-bordered select-sm w-full max-w-xs"
+          value={filters.movement}
+          onChange={(event) => {
+            const movement = event.target.value;
+            if (isRankMovement(movement)) setFilters({ ...filters, movement });
+          }}
+        >
+          <option value="all">All movement</option>
+          <option value="improved">Improved</option>
+          <option value="declined">Declined</option>
+          <option value="new">Newly ranking</option>
+          <option value="lost">Lost ranking</option>
+          <option value="unchanged">Unchanged</option>
+        </select>
+      </label>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <div className="space-y-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-base-content/60">
@@ -271,5 +293,11 @@ function RangeFilter({
         />
       </div>
     </div>
+  );
+}
+
+function isRankMovement(value: string): value is RankMovement {
+  return ["all", "improved", "declined", "new", "lost", "unchanged"].includes(
+    value,
   );
 }

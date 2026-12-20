@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RankTrackingRow } from "@/types/schemas/rank-tracking";
 import {
+  classifyRankMovement,
+  countActiveFilters,
   applyDomainListFilters,
   applyFilters,
   applyPageTwoOpportunityFilter,
@@ -347,5 +349,38 @@ describe("applyFilters metric ranges", () => {
         (row) => row.keyword,
       ),
     ).toEqual(["high volume", "low volume"]);
+  });
+});
+
+describe("rank movement", () => {
+  it("classifies changes and excludes keywords without either position", () => {
+    const classify = (
+      position: number | null,
+      previousPosition: number | null,
+    ) => classifyRankMovement({ position, previousPosition });
+    expect(classify(3, 8)).toBe("improved");
+    expect(classify(8, 3)).toBe("declined");
+    expect(classify(3, null)).toBe("new");
+    expect(classify(null, 3)).toBe("lost");
+    expect(classify(3, 3)).toBe("unchanged");
+    expect(classify(null, null)).toBeNull();
+  });
+
+  it("filters by the selected device and combines with keyword filters", () => {
+    const desktop = makeRow("seo tools", null, 2);
+    desktop.desktop.previousPosition = 5;
+    const mobile = makeRow("seo audit", 4, null);
+    mobile.mobile.previousPosition = 8;
+    const other = makeRow("other", null, null);
+    other.mobile.previousPosition = 3;
+    const filters = withFilters({ movement: "lost", include: "seo" });
+    expect(applyFilters([desktop, mobile, other], filters, "desktop")).toEqual([
+      desktop,
+    ]);
+    expect(applyFilters([desktop, mobile, other], filters, "mobile")).toEqual([
+      mobile,
+    ]);
+    expect(countActiveFilters(filters)).toBe(2);
+    expect(countActiveFilters(EMPTY_FILTERS)).toBe(0);
   });
 });

@@ -231,8 +231,8 @@ export function RankTrackingDomainDetail({
     activeDevice,
   );
   const filtered = useMemo(
-    () => applyFilters(rows ?? [], filters),
-    [rows, filters],
+    () => applyFilters(rows ?? [], filters, activeDevice),
+    [rows, filters, activeDevice],
   );
   const activeFilterCount = countActiveFilters(filters);
   const defaultSortId = showDesktop ? "desktopPosition" : "mobilePosition";

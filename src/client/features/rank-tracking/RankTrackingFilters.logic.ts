@@ -5,7 +5,16 @@ import type {
   RankTrackingRow,
 } from "@/types/schemas/rank-tracking";
 
+export type RankMovement =
+  | "all"
+  | "improved"
+  | "declined"
+  | "new"
+  | "lost"
+  | "unchanged";
+
 export type Filters = {
+  movement: RankMovement;
   include: string;
   exclude: string;
   minDesktopPos: string;
@@ -37,6 +46,7 @@ type DomainListFilterOption = {
 };
 
 export const EMPTY_FILTERS: Filters = {
+  movement: "all",
   include: "",
   exclude: "",
   minDesktopPos: "",
@@ -117,6 +127,7 @@ export function getDomainListFilterOptions(configs: DomainFilterableConfig[]): {
 export function applyFilters(
   rows: RankTrackingRow[],
   filters: Filters,
+  device: "desktop" | "mobile" = "desktop",
 ): RankTrackingRow[] {
   const includeTerms = filters.include
     ? filters.include
@@ -135,6 +146,10 @@ export function applyFilters(
 
   return rows.filter((row) => {
     const kw = row.keyword.toLowerCase();
+    if (filters.movement !== "all") {
+      const movement = classifyRankMovement(row[device]);
+      if (movement !== filters.movement) return false;
+    }
 
     if (includeTerms.length > 0 && !includeTerms.some((t) => kw.includes(t)))
       return false;
@@ -182,6 +197,21 @@ export function applyFilters(
 
     return true;
   });
+}
+
+export function classifyRankMovement({
+  position,
+  previousPosition,
+}: Pick<RankTrackingRow["desktop"], "position" | "previousPosition">): Exclude<
+  RankMovement,
+  "all"
+> | null {
+  if (position === null && previousPosition === null) return null;
+  if (position === null) return "lost";
+  if (previousPosition === null) return "new";
+  if (position < previousPosition) return "improved";
+  if (position > previousPosition) return "declined";
+  return "unchanged";
 }
 
 export function matchesPositionFilter(
@@ -241,6 +271,7 @@ export function applyUnrankedOpportunityFilter(
 
 export function countActiveFilters(filters: Filters): number {
   let count = 0;
+  if (filters.movement !== "all") count++;
   if (filters.include) count++;
   if (filters.exclude) count++;
   if (filters.minDesktopPos || filters.maxDesktopPos) count++;
