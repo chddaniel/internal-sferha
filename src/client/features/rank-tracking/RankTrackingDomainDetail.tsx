@@ -46,22 +46,6 @@ import { useRankCheckTrigger } from "./useRankCheckTrigger";
 import { useRankRunPolling } from "./useRankRunPolling";
 import { useSaveRankTrackingKeywords } from "./useSaveRankTrackingKeywords";
 
-function deviceVisibility(
-  devices: RankTrackingConfig["devices"],
-  activeDevice: "desktop" | "mobile",
-): { showDesktop: boolean; showMobile: boolean } {
-  if (devices === "both") {
-    return {
-      showDesktop: activeDevice === "desktop",
-      showMobile: activeDevice === "mobile",
-    };
-  }
-  return {
-    showDesktop: devices !== "mobile",
-    showMobile: devices !== "desktop",
-  };
-}
-
 function exportRankHistory(
   format: "csv" | "sheets",
   matrix: ReturnType<typeof buildRankTrackingMatrix>,
@@ -226,10 +210,8 @@ export function RankTrackingDomainDetail({
   const rows = resultsData?.rows;
   const run = resultsData?.run;
   const hasBothDevices = config.devices === "both";
-  const { showDesktop, showMobile } = deviceVisibility(
-    config.devices,
-    activeDevice,
-  );
+  const showDesktop = activeDevice === "desktop";
+  const showMobile = activeDevice === "mobile";
   const filtered = useMemo(
     () => applyFilters(rows ?? [], filters, activeDevice),
     [rows, filters, activeDevice],
@@ -384,7 +366,12 @@ export function RankTrackingDomainDetail({
         {/* Table */}
         <div className="p-4">
           {effectiveViewMode === "history" ? (
-            <RankTrackingHistoryMatrix matrix={matrix} keywords={filtered} />
+            <RankTrackingHistoryMatrix
+              key={activeDevice}
+              matrix={matrix}
+              keywords={filtered}
+              scope={historyScope}
+            />
           ) : (
             <RankTrackingTable
               key={defaultSortId}

@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { RankCheckComparisonModal } from "./RankCheckComparisonModal";
 import {
   type buildRankTrackingMatrix,
   type HistoryKeyword,
@@ -12,11 +14,14 @@ import {
 export function RankTrackingHistoryMatrix({
   matrix,
   keywords,
+  scope,
 }: {
   matrix: ReturnType<typeof buildRankTrackingMatrix>;
   keywords: HistoryKeyword[];
+  scope: { domain: string; location: string; device: "desktop" | "mobile" };
 }) {
   const { runs, cellByKeyword } = matrix;
+  const [showComparison, setShowComparison] = useState(false);
 
   if (runs.length === 0 || keywords.length === 0) {
     return (
@@ -27,47 +32,68 @@ export function RankTrackingHistoryMatrix({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-base-300">
-      <table className="table table-sm">
-        <thead>
-          <tr>
-            {/* Unconstrained keyword column absorbs the slack when only a few
+    <div className="space-y-3">
+      {runs.length >= 2 && (
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={() => setShowComparison(true)}
+        >
+          Compare checks
+        </button>
+      )}
+      <div className="overflow-x-auto rounded-lg border border-base-300">
+        <table className="table table-sm">
+          <thead>
+            <tr>
+              {/* Unconstrained keyword column absorbs the slack when only a few
                 check columns exist, so sparse history doesn't stretch oddly. */}
-            <th className="sticky left-0 z-10 bg-base-100 w-full">Keyword</th>
-            {runs.map((r) => (
-              <th
-                key={r.runId}
-                title={r.checkedAt}
-                className="w-24 whitespace-nowrap text-right text-xs font-medium text-base-content/60"
-              >
-                {formatDate(r.checkedAt)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {keywords.map((kw) => {
-            const byRun = cellByKeyword.get(kw.trackingKeywordId);
-            return (
-              <tr key={kw.trackingKeywordId}>
-                <td className="sticky left-0 z-10 bg-base-100 whitespace-nowrap font-medium">
-                  {kw.keyword}
-                </td>
-                {runs.map((r, i) => {
-                  const position = byRun?.get(r.runId) ?? null;
-                  const previous =
-                    i > 0 ? (byRun?.get(runs[i - 1].runId) ?? null) : undefined;
-                  return (
-                    <td key={r.runId} className="text-right">
-                      <MatrixCell position={position} previous={previous} />
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+              <th className="sticky left-0 z-10 bg-base-100 w-full">Keyword</th>
+              {runs.map((r) => (
+                <th
+                  key={r.runId}
+                  title={r.checkedAt}
+                  className="w-24 whitespace-nowrap text-right text-xs font-medium text-base-content/60"
+                >
+                  {formatDate(r.checkedAt)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {keywords.map((kw) => {
+              const byRun = cellByKeyword.get(kw.trackingKeywordId);
+              return (
+                <tr key={kw.trackingKeywordId}>
+                  <td className="sticky left-0 z-10 bg-base-100 whitespace-nowrap font-medium">
+                    {kw.keyword}
+                  </td>
+                  {runs.map((r, i) => {
+                    const position = byRun?.get(r.runId) ?? null;
+                    const previous =
+                      i > 0
+                        ? (byRun?.get(runs[i - 1].runId) ?? null)
+                        : undefined;
+                    return (
+                      <td key={r.runId} className="text-right">
+                        <MatrixCell position={position} previous={previous} />
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {showComparison && runs.length >= 2 && (
+        <RankCheckComparisonModal
+          matrix={matrix}
+          keywords={keywords}
+          scope={scope}
+          onClose={() => setShowComparison(false)}
+        />
+      )}
     </div>
   );
 }
