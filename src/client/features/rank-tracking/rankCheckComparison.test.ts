@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { RankTrackingHistoryMatrix } from "./RankTrackingHistoryMatrix";
 import { RankCheckComparisonModal } from "./RankCheckComparisonModal";
-import { compareRankChecks } from "./rankCheckComparison";
+import { compareRankChecks, filterRankComparison } from "./rankCheckComparison";
 import { buildRankTrackingMatrix } from "./rankTrackingHistory";
 
 const keywords = [
@@ -79,4 +79,19 @@ it("offers check comparison from the rank history table", () => {
   );
   expect(html).toContain("Compare checks");
   expect(html).toContain("SEO audit");
+});
+
+it("searches and sorts the same rows used for export", () => {
+  const rows = compareRankChecks(matrix, keywords, "a", "b").rows;
+  expect(
+    filterRankComparison(rows, " SEO ", "", "largest").map(
+      (row) => row.keyword,
+    ),
+  ).toEqual(["SEO audit", "SEO tools"]);
+  expect(filterRankComparison(rows, "tools", "lost", "keyword")).toHaveLength(
+    1,
+  );
+  expect(
+    filterRankComparison(rows, "tools", "improved", "keyword"),
+  ).toHaveLength(0);
 });

@@ -44,3 +44,30 @@ export function compareRankChecks(
   });
   return { rows, missingCount: keywords.length - rows.length };
 }
+
+export type ComparisonRow = ReturnType<
+  typeof compareRankChecks
+>["rows"][number];
+
+export function filterRankComparison(
+  rows: ComparisonRow[],
+  query: string,
+  movement: string,
+  sort: "keyword" | "largest",
+) {
+  const term = query.trim().toLowerCase();
+  return rows
+    .filter(
+      (row) =>
+        row.keyword.toLowerCase().includes(term) &&
+        (!movement || row.movement === movement),
+    )
+    .toSorted((a, b) => {
+      if (sort === "largest") {
+        const aChange = a.change == null ? -1 : Math.abs(a.change);
+        const bChange = b.change == null ? -1 : Math.abs(b.change);
+        if (aChange !== bChange) return bChange - aChange;
+      }
+      return a.keyword.localeCompare(b.keyword);
+    });
+}

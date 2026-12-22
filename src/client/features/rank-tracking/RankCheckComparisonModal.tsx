@@ -1,7 +1,11 @@
 import { useId, useState } from "react";
 import { Modal } from "@/client/components/Modal";
 import { buildCsv, downloadCsv } from "@/client/lib/csv";
-import { compareRankChecks, RANK_CHECK_MOVEMENTS } from "./rankCheckComparison";
+import {
+  compareRankChecks,
+  filterRankComparison,
+  RANK_CHECK_MOVEMENTS,
+} from "./rankCheckComparison";
 import type {
   buildRankTrackingMatrix,
   HistoryKeyword,
@@ -33,6 +37,8 @@ export function RankCheckComparisonModal({
   const [laterId, setLaterId] = useState(matrix.runs.at(-1)?.runId);
   const [earlierId, setEarlierId] = useState(matrix.runs.at(-2)?.runId);
   const [movement, setMovement] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<"keyword" | "largest">("keyword");
   const [limit, setLimit] = useState(PAGE_SIZE);
   const laterOptions = matrix.runs.slice(1).toReversed();
   const later =
@@ -50,9 +56,7 @@ export function RankCheckComparisonModal({
     earlier.runId,
     later.runId,
   );
-  const visible = rows.filter(
-    (row) => movement === "" || row.movement === movement,
-  );
+  const visible = filterRankComparison(rows, query, movement, sort);
   function exportRows() {
     downloadCsv(
       `rank-check-comparison-${scope.domain}-${scope.device}.csv`,
@@ -131,6 +135,32 @@ export function RankCheckComparisonModal({
                 {checkLabel(run.checkedAt)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm">
+          Search keywords
+          <input
+            className="input input-bordered input-sm"
+            value={query}
+            placeholder="Keyword"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setLimit(PAGE_SIZE);
+            }}
+          />
+        </label>
+        <label className="grid gap-1 text-sm">
+          Sort by
+          <select
+            className="select select-bordered select-sm"
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value === "largest" ? "largest" : "keyword");
+              setLimit(PAGE_SIZE);
+            }}
+          >
+            <option value="keyword">Keyword</option>
+            <option value="largest">Largest position change</option>
           </select>
         </label>
         <label className="grid gap-1 text-sm">
