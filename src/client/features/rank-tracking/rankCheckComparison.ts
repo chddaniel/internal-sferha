@@ -71,3 +71,16 @@ export function filterRankComparison(
       return a.keyword.localeCompare(b.keyword);
     });
 }
+
+export function summarizeRankMovements(rows: ComparisonRow[]) {
+  const counts = {
+    improved: 0,
+    declined: 0,
+    new: 0,
+    lost: 0,
+    unchanged: 0,
+    unranked: 0,
+  };
+  for (const row of rows) counts[row.movement] += 1;
+  return counts;
+}

@@ -3,7 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { RankTrackingHistoryMatrix } from "./RankTrackingHistoryMatrix";
 import { RankCheckComparisonModal } from "./RankCheckComparisonModal";
-import { compareRankChecks, filterRankComparison } from "./rankCheckComparison";
+import {
+  compareRankChecks,
+  filterRankComparison,
+  summarizeRankMovements,
+} from "./rankCheckComparison";
 import { buildRankTrackingMatrix } from "./rankTrackingHistory";
 
 const keywords = [
@@ -94,4 +98,19 @@ it("searches and sorts the same rows used for export", () => {
   expect(
     filterRankComparison(rows, "tools", "improved", "keyword"),
   ).toHaveLength(0);
+});
+
+it("summarizes comparable keywords after search and supports movement filtering", () => {
+  const rows = compareRankChecks(matrix, keywords, "a", "b").rows;
+  const searched = filterRankComparison(rows, "tools", "", "keyword");
+  expect(summarizeRankMovements(searched)).toEqual({
+    improved: 0,
+    declined: 0,
+    new: 0,
+    lost: 1,
+    unchanged: 0,
+    unranked: 0,
+  });
+  expect(summarizeRankMovements(rows)).toMatchObject({ improved: 1, lost: 1 });
+  expect(summarizeRankMovements([]).lost).toBe(0);
 });

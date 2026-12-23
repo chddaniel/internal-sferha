@@ -4,6 +4,7 @@ import { buildCsv, downloadCsv } from "@/client/lib/csv";
 import {
   compareRankChecks,
   filterRankComparison,
+  summarizeRankMovements,
   RANK_CHECK_MOVEMENTS,
 } from "./rankCheckComparison";
 import type {
@@ -12,7 +13,9 @@ import type {
 } from "./rankTrackingHistory";
 
 type Matrix = ReturnType<typeof buildRankTrackingMatrix>;
-const MOVEMENTS = Object.entries(RANK_CHECK_MOVEMENTS);
+const MOVEMENTS = (
+  ["improved", "declined", "new", "lost", "unchanged", "unranked"] as const
+).map((key) => [key, RANK_CHECK_MOVEMENTS[key]] as const);
 const PAGE_SIZE = 50;
 
 function checkLabel(checkedAt: string) {
@@ -56,7 +59,11 @@ export function RankCheckComparisonModal({
     earlier.runId,
     later.runId,
   );
-  const visible = filterRankComparison(rows, query, movement, sort);
+  const searched = filterRankComparison(rows, query, "", sort);
+  const counts = summarizeRankMovements(searched);
+  const visible = movement
+    ? searched.filter((row) => row.movement === movement)
+    : searched;
   function exportRows() {
     downloadCsv(
       `rank-check-comparison-${scope.domain}-${scope.device}.csv`,
@@ -182,6 +189,26 @@ export function RankCheckComparisonModal({
           </select>
         </label>
       </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {MOVEMENTS.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={`btn btn-sm h-auto justify-between gap-2 ${movement === value ? "btn-primary" : "btn-outline"}`}
+            aria-pressed={movement === value}
+            onClick={() => {
+              setMovement(movement === value ? "" : value);
+              setLimit(PAGE_SIZE);
+            }}
+          >
+            {label}
+            <span className="tabular-nums">{counts[value]}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-base-content/60">
+        Movement counts reflect the keyword search.
+      </p>
       <p role="status" className="text-sm text-base-content/70">
         {visible.length} of {rows.length} comparable keywords.
         {missingCount > 0 &&
