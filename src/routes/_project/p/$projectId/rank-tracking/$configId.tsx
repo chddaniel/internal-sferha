@@ -5,15 +5,20 @@ import { getRankTrackingConfigs } from "@/serverFunctions/rank-tracking";
 import { RankTrackingDomainDetail } from "@/client/features/rank-tracking/RankTrackingDomainDetail";
 import { RankTrackingConfigModal } from "@/client/features/rank-tracking/RankTrackingConfigModal";
 
+import { LinkedRankComparison } from "@/client/features/rank-tracking/LinkedRankComparison";
+import { rankTrackingSearchSchema } from "@/client/features/rank-tracking/rankComparisonLink";
+
 export const Route = createFileRoute(
   "/_project/p/$projectId/rank-tracking/$configId",
 )({
   component: RankTrackingConfigRoute,
+  validateSearch: rankTrackingSearchSchema,
 });
 
 function RankTrackingConfigRoute() {
   const { projectId, configId } = Route.useParams();
-  const navigate = useNavigate();
+  const { comparison } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
   const queryClient = useQueryClient();
   const [showConfigModal, setShowConfigModal] = useState(false);
 
@@ -69,6 +74,21 @@ function RankTrackingConfigRoute() {
         onBack={handleBack}
         onEdit={() => setShowConfigModal(true)}
       />
+
+      {comparison && (
+        <LinkedRankComparison
+          key={JSON.stringify([configId, comparison])}
+          projectId={projectId}
+          config={config}
+          comparison={comparison}
+          onClose={() => {
+            void navigate({
+              search: (previous) => ({ ...previous, comparison: undefined }),
+              replace: true,
+            });
+          }}
+        />
+      )}
 
       {showConfigModal && (
         <RankTrackingConfigModal

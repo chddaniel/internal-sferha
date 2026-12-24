@@ -1,4 +1,10 @@
 import { useId, useState } from "react";
+import { toast } from "sonner";
+import { copyTextToClipboard } from "@/client/lib/clipboard";
+import {
+  buildRankComparisonLink,
+  type RankComparisonLink,
+} from "./rankComparisonLink";
 import { Modal } from "@/client/components/Modal";
 import { buildCsv, downloadCsv } from "@/client/lib/csv";
 import {
@@ -29,16 +35,22 @@ export function RankCheckComparisonModal({
   matrix,
   keywords,
   scope,
+  initialPair,
   onClose,
 }: {
   matrix: Matrix;
   keywords: HistoryKeyword[];
   scope: { domain: string; location: string; device: "desktop" | "mobile" };
+  initialPair?: RankComparisonLink;
   onClose: () => void;
 }) {
   const titleId = useId();
-  const [laterId, setLaterId] = useState(matrix.runs.at(-1)?.runId);
-  const [earlierId, setEarlierId] = useState(matrix.runs.at(-2)?.runId);
+  const [laterId, setLaterId] = useState(
+    initialPair?.laterId ?? matrix.runs.at(-1)?.runId,
+  );
+  const [earlierId, setEarlierId] = useState(
+    initialPair?.earlierId ?? matrix.runs.at(-2)?.runId,
+  );
   const [movement, setMovement] = useState("");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"keyword" | "largest">("keyword");
@@ -263,6 +275,24 @@ export function RankCheckComparisonModal({
           onClick={exportRows}
         >
           Download comparison CSV
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            void copyTextToClipboard(
+              buildRankComparisonLink(window.location.href, {
+                earlierId: earlier.runId,
+                laterId: later.runId,
+                device: scope.device,
+              }),
+            ).then(
+              () => toast.success("Comparison link copied"),
+              () => toast.error("Could not copy comparison link"),
+            );
+          }}
+        >
+          Copy check comparison link
         </button>
         <button type="button" className="btn btn-sm" onClick={onClose}>
           Close
