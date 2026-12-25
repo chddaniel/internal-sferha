@@ -1,22 +1,22 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, Copy } from "lucide-react";
+import { ChevronRight, Copy, FileDown } from "lucide-react";
 import { toast } from "sonner";
-import {
-  getIssueDescriptor,
-  ISSUE_SEVERITY_ORDER,
-  type IssueSeverity,
-} from "@/shared/audit-issues";
+import { type IssueSeverity } from "@/shared/audit-issues";
 import type { AuditResultsData } from "@/client/features/audit/results/types";
 import { captureClientEvent } from "@/client/lib/posthog";
 import { AUDIT_EVENTS } from "@/client/features/audit/auditAnalytics";
 import { copyTextToClipboard } from "@/client/lib/clipboard";
+import { downloadFile } from "@/client/lib/download";
+import { buildRemediationBrief } from "./remediationBrief";
 import {
   countIssuesBySeverity,
+  groupIssues,
   filterIssueRows,
   getUniqueAffectedUrls,
   resolveIssueSeverity,
   searchIssueRows,
   type IssueFilter,
+  type IssueGroup,
 } from "@/client/features/audit/results/IssueFilterLogic";
 
 export {
@@ -49,15 +49,6 @@ const SEVERITY_LABEL: Record<IssueSeverity, string> = {
   info: "Info",
 };
 
-interface IssueGroup {
-  issueType: string;
-  severity: IssueSeverity;
-  title: string;
-  explanation: string;
-  howToFix: string;
-  issues: AuditIssueRow[];
-}
-
 export function filterIssueGroups(
   groups: IssueGroup[],
   filter: IssueFilter,
@@ -65,32 +56,6 @@ export function filterIssueGroups(
   return filter === "all"
     ? groups
     : groups.filter((group) => group.severity === filter);
-}
-
-function groupIssues(issues: AuditIssueRow[]): IssueGroup[] {
-  const groups = new Map<string, IssueGroup>();
-  for (const issue of issues) {
-    let group = groups.get(issue.issueType);
-    if (!group) {
-      const descriptor = getIssueDescriptor(issue.issueType);
-      group = {
-        issueType: issue.issueType,
-        severity: resolveIssueSeverity(issue),
-        title: descriptor?.title ?? issue.issueType,
-        explanation: descriptor?.explanation ?? "",
-        howToFix: descriptor?.howToFix ?? "",
-        issues: [],
-      };
-      groups.set(issue.issueType, group);
-    }
-    group.issues.push(issue);
-  }
-
-  return Array.from(groups.values()).toSorted(
-    (a, b) =>
-      ISSUE_SEVERITY_ORDER[a.severity] - ISSUE_SEVERITY_ORDER[b.severity] ||
-      b.issues.length - a.issues.length,
-  );
 }
 
 export function IssuesView({
@@ -121,6 +86,23 @@ export function IssuesView({
     () => filterIssueGroups(groups, activeFilter),
     [activeFilter, groups],
   );
+
+  const visibleIssues = useMemo(
+    () => filterIssueRows(matches, activeFilter),
+    [matches, activeFilter],
+  );
+
+  const downloadBrief = () => {
+    downloadFile(
+      buildRemediationBrief(visibleIssues),
+      "audit-remediation-brief.md",
+      "text/markdown",
+    );
+    captureClientEvent(AUDIT_EVENTS.resultExported, {
+      format: "markdown",
+      tab: "issues",
+    });
+  };
 
   const sections = useMemo(
     () =>
@@ -195,6 +177,20 @@ export function IssuesView({
             </span>
           </button>
         ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="btn btn-outline btn-sm gap-1.5"
+          disabled={visibleIssues.length === 0}
+          onClick={downloadBrief}
+        >
+          <FileDown className="size-4" />
+          Download remediation brief
+        </button>
+        <span className="text-xs text-base-content/60">
+          Includes {visibleIssues.length} findings matching the current filters.
+        </span>
       </div>
       {sections.length > 0 ? (
         <div className="border border-base-300 rounded-lg overflow-hidden">

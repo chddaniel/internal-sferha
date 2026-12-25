@@ -1,6 +1,9 @@
 import { getIssueDescriptor } from "@/shared/audit-issues";
 import type { AuditResultsData } from "@/client/features/audit/results/types";
-import type { IssueSeverity } from "@/shared/audit-issues";
+import {
+  ISSUE_SEVERITY_ORDER,
+  type IssueSeverity,
+} from "@/shared/audit-issues";
 
 type AuditIssueRow = AuditResultsData["issues"][number];
 export type IssueFilter = "all" | IssueSeverity;
@@ -54,5 +57,41 @@ export function countIssuesBySeverity(
       return counts;
     },
     { critical: 0, warning: 0, info: 0 },
+  );
+}
+
+export interface IssueGroup {
+  issueType: string;
+  severity: IssueSeverity;
+  title: string;
+  explanation: string;
+  howToFix: string;
+  issues: AuditIssueRow[];
+}
+
+export function groupIssues(issues: AuditIssueRow[]): IssueGroup[] {
+  const groups = new Map<string, IssueGroup>();
+  for (const issue of issues) {
+    let group = groups.get(issue.issueType);
+    if (!group) {
+      const descriptor = getIssueDescriptor(issue.issueType);
+      group = {
+        issueType: issue.issueType,
+        severity: resolveIssueSeverity(issue),
+        title: descriptor?.title ?? issue.issueType,
+        explanation: descriptor?.explanation ?? "",
+        howToFix: descriptor?.howToFix ?? "",
+        issues: [],
+      };
+      groups.set(issue.issueType, group);
+    }
+    group.issues.push(issue);
+  }
+
+  return Array.from(groups.values()).toSorted(
+    (a, b) =>
+      ISSUE_SEVERITY_ORDER[a.severity] - ISSUE_SEVERITY_ORDER[b.severity] ||
+      b.issues.length - a.issues.length ||
+      a.title.localeCompare(b.title),
   );
 }
