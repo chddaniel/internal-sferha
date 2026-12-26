@@ -8,7 +8,11 @@ import { buildRemediationBrief } from "./remediationBrief";
 
 type Issue = AuditResultsData["issues"][number];
 
-function issue(issueType: string, pageUrl: string, severity: Issue["severity"] = "info"): Issue {
+function issue(
+  issueType: string,
+  pageUrl: string,
+  severity: Issue["severity"] = "info",
+): Issue {
   return {
     id: `${issueType}-${pageUrl}`,
     auditId: "audit",
@@ -52,6 +56,36 @@ describe("audit remediation brief", () => {
     expect(brief).toContain("3 findings across 2 unique URLs");
     expect(brief).not.toContain("example.com/about");
     expect(brief).not.toContain("Missing meta description");
+  });
+
+  it("includes audit context and deduplicated evidence for each URL", () => {
+    const row = {
+      ...issue("broken-internal-link", "https://example.com/shop"),
+      detailsJson: JSON.stringify({
+        targetUrl: "https://example.com/gone",
+        targetStatus: 404,
+      }),
+    };
+    const brief = buildRemediationBrief(
+      [
+        row,
+        row,
+        {
+          ...row,
+          pageUrl: "https://example.com/about",
+          detailsJson: "{invalid",
+        },
+      ],
+      {
+        id: "audit-123",
+        startUrl: "https://example.com",
+      },
+    );
+    expect(brief).toContain("Site: https://example.com");
+    expect(brief).toContain("Audit ID: audit-123");
+    expect(brief).toContain("targetUrl: https://example.com/gone");
+    expect(brief).toContain("targetStatus: 404");
+    expect(brief.split("Evidence:").length - 1).toBe(1);
   });
 
   it("handles unknown checks and escapes Markdown control characters", () => {

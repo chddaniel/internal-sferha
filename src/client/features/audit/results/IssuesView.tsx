@@ -59,12 +59,14 @@ export function filterIssueGroups(
 }
 
 export function IssuesView({
+  audit,
   issues,
   filter = "all",
   onFilterChange,
   query,
   onQueryChange,
 }: {
+  audit?: { id: string; startUrl: string };
   issues: AuditIssueRow[];
   filter?: IssueFilter;
   onFilterChange?: (filter: IssueFilter) => void;
@@ -94,7 +96,7 @@ export function IssuesView({
 
   const downloadBrief = () => {
     downloadFile(
-      buildRemediationBrief(visibleIssues),
+      buildRemediationBrief(visibleIssues, audit),
       "audit-remediation-brief.md",
       "text/markdown",
     );

@@ -172,6 +172,7 @@ export function ResultsView({
 
           {activeTab === "issues" && (
             <IssuesView
+              audit={audit}
               issues={issues}
               filter={issueFilter}
               onFilterChange={onIssueFilterChange}
